@@ -202,9 +202,19 @@ CREATE TABLE IF NOT EXISTS public.orders (
   total integer NOT NULL CHECK (total >= 0),
   status public.order_status NOT NULL DEFAULT 'Menunggu Pembayaran',
   tracking_number text,
+  payment_expires_at timestamptz NOT NULL DEFAULT (now() + interval '1 hour'),
+  payment_proof_url text,
+  payment_proof_uploaded_at timestamptz,
+  is_paid boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Safe migration for existing orders table
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS payment_expires_at timestamptz NOT NULL DEFAULT (now() + interval '1 hour');
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS payment_proof_url text;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS payment_proof_uploaded_at timestamptz;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS is_paid boolean NOT NULL DEFAULT false;
 
 -- 4.10 Order Items (Price & Measurement Snapshot)
 CREATE TABLE IF NOT EXISTS public.order_items (
@@ -647,7 +657,10 @@ BEGIN
       'id', v_pay.id, 'name', v_pay.name, 'subtitle', v_pay.subtitle, 'badge', v_pay.badge
     ),
     'total', v_total,
-    'status', v_order_status::text
+    'status', v_order_status::text,
+    'paymentExpiresAt', (now() + interval '1 hour'),
+    'paymentProofUrl', NULL,
+    'isPaid', false
   );
 END;
 $$;
@@ -710,7 +723,50 @@ BEGIN
     ),
     'total', v_order.total,
     'status', v_order.status::text,
-    'trackingNumber', v_order.tracking_number
+    'trackingNumber', v_order.tracking_number,
+    'paymentExpiresAt', v_order.payment_expires_at,
+    'paymentProofUrl', v_order.payment_proof_url,
+    'paymentProofUploadedAt', v_order.payment_proof_uploaded_at,
+    'isPaid', v_order.is_paid
+  );
+END;
+$$;
+
+-- 7.4 Submit Payment Proof (Guest & Authenticated Customer)
+CREATE OR REPLACE FUNCTION public.submit_payment_proof(
+  p_order_number text,
+  p_proof_url text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_order public.orders%ROWTYPE;
+BEGIN
+  SELECT * INTO v_order FROM public.orders WHERE order_number = p_order_number;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Pesanan tidak ditemukan.');
+  END IF;
+
+  IF v_order.status = 'Dibatalkan' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Pesanan ini sudah dibatalkan.');
+  END IF;
+
+  IF v_order.payment_expires_at IS NOT NULL AND now() > v_order.payment_expires_at AND v_order.payment_proof_url IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Batas waktu pembayaran 1 jam sudah habis.');
+  END IF;
+
+  UPDATE public.orders
+  SET payment_proof_url = p_proof_url,
+      payment_proof_uploaded_at = now()
+  WHERE id = v_order.id;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'paymentProofUrl', p_proof_url,
+    'paymentProofUploadedAt', now()
   );
 END;
 $$;
@@ -848,6 +904,7 @@ GRANT SELECT ON public.newsletter_subscribers TO authenticated;
 GRANT EXECUTE ON FUNCTION public.validate_promo_code(text, integer) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_order(jsonb, jsonb, text, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_order_by_number(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_payment_proof(text, text) TO anon, authenticated;
 
 -- 10. SUPABASE STORAGE BUCKET FOR PRODUCT IMAGES (Public Read, Admin Write)
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -877,3 +934,28 @@ FOR UPDATE USING (bucket_id = 'product-images' AND public.is_admin());
 DROP POLICY IF EXISTS "Admins delete product images" ON storage.objects;
 CREATE POLICY "Admins delete product images" ON storage.objects
 FOR DELETE USING (bucket_id = 'product-images' AND public.is_admin());
+
+-- 11. SUPABASE STORAGE BUCKET FOR PAYMENT PROOFS (Customer/Guest Upload, Public/Admin Read)
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'payment-proofs',
+  'payment-proofs',
+  true,
+  5242880,
+  ARRAY['image/webp', 'image/jpeg', 'image/png', 'image/gif', 'image/avif']
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = true,
+  file_size_limit = 5242880;
+
+DROP POLICY IF EXISTS "Public read payment proofs" ON storage.objects;
+CREATE POLICY "Public read payment proofs" ON storage.objects
+FOR SELECT USING (bucket_id = 'payment-proofs');
+
+DROP POLICY IF EXISTS "Anyone upload payment proofs" ON storage.objects;
+CREATE POLICY "Anyone upload payment proofs" ON storage.objects
+FOR INSERT WITH CHECK (bucket_id = 'payment-proofs');
+
+DROP POLICY IF EXISTS "Admins delete payment proofs" ON storage.objects;
+CREATE POLICY "Admins delete payment proofs" ON storage.objects
+FOR DELETE USING (bucket_id = 'payment-proofs' AND public.is_admin());

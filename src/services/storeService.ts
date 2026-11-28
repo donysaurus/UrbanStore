@@ -284,6 +284,10 @@ interface DbOrderRow {
   total: number;
   status: OrderStatus;
   tracking_number: string | null;
+  payment_expires_at?: string | null;
+  payment_proof_url?: string | null;
+  payment_proof_uploaded_at?: string | null;
+  is_paid?: boolean;
   order_items?: DbOrderItemRow[];
 }
 
@@ -327,6 +331,10 @@ function mapDbOrderRow(row: DbOrderRow): OrderRecord {
     total: row.total,
     status: row.status,
     trackingNumber: row.tracking_number,
+    paymentExpiresAt: row.payment_expires_at ?? null,
+    paymentProofUrl: row.payment_proof_url ?? null,
+    paymentProofUploadedAt: row.payment_proof_uploaded_at ?? null,
+    isPaid: row.is_paid ?? row.status !== 'Menunggu Pembayaran',
   };
 }
 
@@ -759,4 +767,67 @@ export async function adminDeleteProduct(
 
   if (error) return { ok: false, error: error.message };
   return { ok: true };
+}
+
+export async function uploadPaymentProofToSupabase(
+  orderNumber: string,
+  file: File
+): Promise<{
+  ok: boolean;
+  url?: string;
+  originalSize?: number;
+  compressedSize?: number;
+  error?: string;
+}> {
+  if (!isSupabaseConfigured) {
+    return { ok: false, error: 'Supabase belum dikonfigurasi.' };
+  }
+
+  try {
+    const compressed = await compressImageToWebP(file);
+    const safeOrder = orderNumber.replace(/[^a-zA-Z0-9-_]/g, '');
+    const storagePath = `${safeOrder}/${compressed.fileName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('payment-proofs')
+      .upload(storagePath, compressed.blob, {
+        contentType: 'image/webp',
+        cacheControl: '31536000',
+        upsert: false,
+      });
+
+    if (uploadError) {
+      return { ok: false, error: uploadError.message };
+    }
+
+    const { data: publicData } = supabase.storage
+      .from('payment-proofs')
+      .getPublicUrl(storagePath);
+
+    const { data: rpcRes, error: rpcError } = await supabase.rpc('submit_payment_proof', {
+      p_order_number: orderNumber,
+      p_proof_url: publicData.publicUrl,
+    });
+
+    if (rpcError) {
+      return { ok: false, error: rpcError.message };
+    }
+
+    const parsed = rpcRes as { ok?: boolean; error?: string } | null;
+    if (parsed && parsed.ok === false) {
+      return { ok: false, error: parsed.error || 'Gagal menyimpan bukti transfer.' };
+    }
+
+    return {
+      ok: true,
+      url: publicData.publicUrl,
+      originalSize: compressed.originalSize,
+      compressedSize: compressed.compressedSize,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal mengunggah bukti transfer.',
+    };
+  }
 }

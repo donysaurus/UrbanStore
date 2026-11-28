@@ -121,6 +121,10 @@ export interface OrderRecord {
   total: number;
   status: OrderStatus;
   trackingNumber?: string | null;
+  paymentExpiresAt?: string | null;
+  paymentProofUrl?: string | null;
+  paymentProofUploadedAt?: string | null;
+  isPaid?: boolean;
 }
 
 export interface UserProfile {

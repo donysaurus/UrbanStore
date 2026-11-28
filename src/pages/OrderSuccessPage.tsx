@@ -1,21 +1,87 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowUpRight, CheckCircle2, Copy, PackageCheck } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  Copy,
+  PackageCheck,
+  Upload,
+} from 'lucide-react';
 import { EditorialImage } from '../components/EditorialImage';
 import { useStore } from '../context/StoreContext';
+import { uploadPaymentProofToSupabase } from '../services/storeService';
+import { OrderRecord } from '../types';
 import { formatIDR } from '../utils/format';
 
 interface OrderSuccessPageProps {
   orderNumber?: string;
 }
 
+const BANK_ACCOUNTS = [
+  { bank: 'BCA', number: '880123456789', holder: 'PT UrbanStore Indonesia' },
+  { bank: 'Mandiri', number: '1240009876543', holder: 'PT UrbanStore Indonesia' },
+];
+
 export const OrderSuccessPage: React.FC<OrderSuccessPageProps> = ({
   orderNumber: propOrderNumber,
 }) => {
   const { orderNumber: paramOrderNumber } = useParams<{ orderNumber: string }>();
   const resolvedOrderNumber = propOrderNumber ?? paramOrderNumber ?? '';
-  const { getOrder, navigate, showToast } = useStore();
-  const order = getOrder(resolvedOrderNumber);
+  const { getOrder, fetchOrderByNumber, navigate, showToast } = useStore();
+
+  const localOrder = getOrder(resolvedOrderNumber);
+  const [remoteOrder, setRemoteOrder] = useState<OrderRecord | null>(null);
+  const [loadingOrder, setLoadingOrder] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [proofInfo, setProofInfo] = useState<string | null>(null);
+
+  const order = remoteOrder ?? localOrder;
+
+  useEffect(() => {
+    if (!resolvedOrderNumber) return;
+    let active = true;
+    setLoadingOrder(!localOrder);
+    fetchOrderByNumber(resolvedOrderNumber)
+      .then((fetched) => {
+        if (active && fetched) setRemoteOrder(fetched);
+      })
+      .finally(() => {
+        if (active) setLoadingOrder(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchOrderByNumber, localOrder, resolvedOrderNumber]);
+
+  const expiresAtMs = useMemo(() => {
+    if (!order) return 0;
+    if (order.paymentExpiresAt) return new Date(order.paymentExpiresAt).getTime();
+    return new Date(order.createdAt).getTime() + 60 * 60 * 1000;
+  }, [order]);
+
+  useEffect(() => {
+    if (!order || order.status !== 'Menunggu Pembayaran') return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [order]);
+
+  const remainingMs = Math.max(0, expiresAtMs - nowMs);
+  const isExpired =
+    Boolean(order) &&
+    order?.status === 'Menunggu Pembayaran' &&
+    order?.paymentMethod.id !== 'cod' &&
+    !order?.paymentProofUrl &&
+    remainingMs <= 0;
+
+  const formatCountdown = (ms: number) => {
+    const totalSec = Math.floor(ms / 1000);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
 
   const handleCopyText = async (value: string, label: string) => {
     try {
@@ -26,6 +92,38 @@ export const OrderSuccessPage: React.FC<OrderSuccessPageProps> = ({
     }
   };
 
+  const handleUploadProof = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !order) return;
+    setUploadingProof(true);
+    setProofInfo(null);
+    const res = await uploadPaymentProofToSupabase(order.orderNumber, file);
+    setUploadingProof(false);
+    e.target.value = '';
+
+    if (res.ok && res.url) {
+      const origKb = Math.round((res.originalSize ?? 0) / 1024);
+      const compKb = Math.round((res.compressedSize ?? 0) / 1024);
+      setProofInfo(`Bukti transfer WebP terunggah (${origKb} KB → ${compKb} KB)`);
+      setRemoteOrder((prev) => ({
+        ...(prev ?? order),
+        paymentProofUrl: res.url,
+        paymentProofUploadedAt: new Date().toISOString(),
+      }));
+      showToast('Bukti transfer berhasil dikirim! Menunggu konfirmasi Admin.', 'success');
+    } else {
+      showToast(res.error || 'Gagal mengunggah bukti transfer.', 'error');
+    }
+  };
+
+  if (loadingOrder) {
+    return (
+      <div className="py-24 text-center text-[12px] uppercase tracking-widest text-muted-slate">
+        Memuat detail pesanan...
+      </div>
+    );
+  }
+
   if (!order) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center">
@@ -33,7 +131,7 @@ export const OrderSuccessPage: React.FC<OrderSuccessPageProps> = ({
           Order Nggak Ditemukan.
         </h1>
         <p className="text-[14px] text-muted-slate mb-6">
-          Pastikan lo mengakses halaman konfirmasi dari browser yang sama saat checkout ya.
+          Nomor pesanan tidak ditemukan. Pastikan nomor order benar ya.
         </p>
         <button
           type="button"
@@ -46,7 +144,7 @@ export const OrderSuccessPage: React.FC<OrderSuccessPageProps> = ({
     );
   }
 
-  const demoVaNumber = `8801${order.orderNumber.replace(/[^0-9]/g, '').slice(-8).padEnd(8, '0')}`;
+  const isPaid = Boolean(order.isPaid) || (order.status !== 'Menunggu Pembayaran' && order.status !== 'Dibatalkan');
 
   return (
     <div className="w-full bg-canvas py-12 lg:py-16">
@@ -59,65 +157,113 @@ export const OrderSuccessPage: React.FC<OrderSuccessPageProps> = ({
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Order Confirmed · #{order.orderNumber}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => handleCopyText(order.orderNumber, 'Nomor Order')}
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink border border-hairline px-2.5 py-1 hover:border-ink cursor-pointer"
-              >
-                <Copy className="w-3 h-3" />
-                <span>Salin No. Order</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest border ${
+                    isPaid
+                      ? 'bg-emerald-700 text-canvas border-emerald-700'
+                      : 'bg-surface-alt text-terracotta border-terracotta'
+                  }`}
+                >
+                  {isPaid ? 'LUNAS' : 'BELUM LUNAS'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopyText(order.orderNumber, 'Nomor Order')}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink border border-hairline px-2.5 py-1 hover:border-ink cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" />
+                  <span>Salin No. Order</span>
+                </button>
+              </div>
             </div>
             <h1 className="font-editorial text-3xl sm:text-4xl uppercase text-ink leading-tight">
               Orderan Lo Udah Masuk!
             </h1>
             <p className="text-[14px] text-muted-slate mt-2 leading-relaxed">
               Simpan nomor pesanan{' '}
-              <strong className="text-ink tabular-nums">#{order.orderNumber}</strong> di atas.
-              Detail pengiriman tercatat untuk WhatsApp{' '}
-              <strong className="text-ink">{order.customer.whatsapp}</strong> dan email{' '}
+              <strong className="text-ink tabular-nums">#{order.orderNumber}</strong>. Update
+              pengiriman dikirim ke WhatsApp{' '}
+              <strong className="text-ink">{order.customer.whatsapp}</strong> &amp; email{' '}
               <strong className="text-ink">{order.customer.email}</strong>.
             </p>
+
+            {/* 1-Hour Payment Countdown Timer */}
+            {order.paymentMethod.id !== 'cod' && order.status === 'Menunggu Pembayaran' && (
+              <div
+                className={`mt-5 p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  isExpired
+                    ? 'border-terracotta bg-surface-alt text-terracotta'
+                    : 'border-ink bg-surface-alt text-ink'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  {isExpired ? (
+                    <AlertTriangle className="w-5 h-5 shrink-0" />
+                  ) : (
+                    <Clock className="w-5 h-5 text-terracotta shrink-0" />
+                  )}
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-widest">
+                      {isExpired
+                        ? 'Batas Waktu Pembayaran Habis (1 Jam)'
+                        : order.paymentProofUrl
+                          ? 'Bukti Transfer Terkirim · Menunggu Verifikasi Admin'
+                          : 'Batas Waktu Pembayaran (1 Jam)'}
+                    </p>
+                    <p className="text-[12px] text-muted-slate">
+                      {isExpired
+                        ? 'Silakan buat pesanan baru jika belum melakukan transfer.'
+                        : 'Selesaikan transfer dan unggah bukti pembayaran sebelum timer habis.'}
+                    </p>
+                  </div>
+                </div>
+                {!isExpired && (
+                  <div className="text-2xl font-semibold tabular-nums tracking-wider text-terracotta shrink-0">
+                    {formatCountdown(remainingMs)}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Payment / Shipping Details */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8 pb-8 border-b border-hairline text-[13px]">
-            <div className="bg-surface-alt border border-hairline p-4 space-y-2">
+            <div className="bg-surface-alt border border-hairline p-4 space-y-3">
               <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-slate block">
-                Status &amp; Pembayaran
+                Info Rekening &amp; Transfer
               </span>
               <p className="font-semibold text-ink">{order.paymentMethod.name}</p>
-              <p className="text-muted-slate">Status: {order.status}</p>
+              <p className="text-muted-slate">Status Pesanan: {order.status}</p>
+
               {order.paymentMethod.id === 'cod' ? (
                 <p className="text-[12px] text-terracotta font-medium pt-1">
                   Siapkan uang pas sejumlah {formatIDR(order.total)} saat kurir tiba ya.
                 </p>
               ) : (
-                <div className="pt-2 border-t border-hairline space-y-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-slate block">
-                    Referensi Bayar (Simulasi Frontend):
-                  </span>
-                  <div className="flex items-center justify-between gap-2 bg-canvas border border-hairline px-2.5 py-1.5">
-                    <span className="font-semibold text-ink tabular-nums text-[12px]">
-                      {order.paymentMethod.id === 'va' ? `VA ${demoVaNumber}` : `QRIS-${order.orderNumber}`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopyText(
-                          order.paymentMethod.id === 'va' ? demoVaNumber : order.orderNumber,
-                          'Kode Pembayaran'
-                        )
-                      }
-                      className="text-[11px] font-semibold uppercase text-terracotta hover:underline cursor-pointer"
+                <div className="space-y-2 pt-2 border-t border-hairline">
+                  {BANK_ACCOUNTS.map((acc) => (
+                    <div
+                      key={acc.bank}
+                      className="flex items-center justify-between gap-2 bg-canvas border border-hairline px-3 py-2"
                     >
-                      Salin
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-muted-slate">
-                    Catatan: Mode prototipe lokal — gateway pembayaran riil &amp; pengiriman email
-                    otomatis akan aktif setelah integrasi backend.
-                  </p>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase text-muted-slate">
+                          Bank {acc.bank} · a.n. {acc.holder}
+                        </p>
+                        <p className="font-semibold text-ink tabular-nums text-[13px]">
+                          {acc.number}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(acc.number, `No. Rekening ${acc.bank}`)}
+                        className="text-[11px] font-semibold uppercase text-terracotta hover:underline cursor-pointer shrink-0"
+                      >
+                        Salin
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -142,6 +288,67 @@ export const OrderSuccessPage: React.FC<OrderSuccessPageProps> = ({
               </p>
             </div>
           </div>
+
+          {/* Upload Bukti Transfer (Compressed WebP) */}
+          {order.paymentMethod.id !== 'cod' && (
+            <div className="mb-8 pb-8 border-b border-hairline space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-[12px] font-semibold uppercase tracking-widest text-ink">
+                    Upload Bukti Transfer
+                  </h2>
+                  <p className="text-[12px] text-muted-slate mt-0.5">
+                    Semua format gambar diterima (maks. 5 MB). Otomatis dikompres ke WebP.
+                  </p>
+                </div>
+                {!isExpired && !isPaid && (
+                  <label className="px-4 py-2.5 bg-ink text-canvas text-[11px] font-semibold uppercase tracking-widest hover:bg-neutral-800 cursor-pointer inline-flex items-center gap-2">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {uploadingProof
+                        ? 'Mengompres WebP...'
+                        : order.paymentProofUrl
+                          ? 'Ganti Bukti Transfer'
+                          : 'Pilih & Upload Bukti'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingProof}
+                      onChange={handleUploadProof}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+              </div>
+
+              {proofInfo && <p className="text-[12px] text-emerald-700 font-medium">{proofInfo}</p>}
+
+              {order.paymentProofUrl && (
+                <div className="border border-hairline bg-surface-alt p-4 flex items-center gap-4">
+                  <img
+                    src={order.paymentProofUrl}
+                    alt="Bukti Transfer"
+                    className="w-20 h-20 object-cover border border-hairline shrink-0"
+                  />
+                  <div className="text-[12px] space-y-1">
+                    <p className="font-semibold text-ink">Bukti Transfer Sudah Diunggah</p>
+                    <p className="text-muted-slate">
+                      Admin UrbanStore akan segera memverifikasi pembayaran lo.
+                    </p>
+                    <a
+                      href={order.paymentProofUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-block text-terracotta font-semibold underline"
+                    >
+                      Lihat Gambar Penuh ↗
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Receipt Items */}
           <div className="space-y-4 mb-8">
