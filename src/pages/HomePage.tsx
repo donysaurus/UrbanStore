@@ -3,18 +3,18 @@ import { ArrowUpRight, Minus, Plus, Ruler } from 'lucide-react';
 import { EditorialImage } from '../components/EditorialImage';
 import { ProductCard } from '../components/ProductCard';
 import { useStore } from '../context/StoreContext';
-import { HERO_MEDIA, PRODUCTS } from '../data/products';
+import { HERO_MEDIA } from '../data/products';
 
 type HomeFilter = 'all' | 'pria' | 'wanita';
 
 export const HomePage: React.FC = () => {
-  const { navigate, setSizeGuideOpen, showToast } = useStore();
+  const { products, navigate, setSizeGuideOpen, showToast } = useStore();
   const [activeTab, setActiveTab] = useState<HomeFilter>('all');
   const [openAccordion, setOpenAccordion] = useState<number>(0);
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
-  const featuredProducts = PRODUCTS.filter((p) => p.homeFeatured);
+  const featuredProducts = products.filter((p) => p.homeFeatured);
   const visibleProducts =
     activeTab === 'all'
       ? featuredProducts
@@ -403,7 +403,7 @@ export const HomePage: React.FC = () => {
 
           <div className="mt-12 pt-8 border-t border-hairline flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-[13px] text-muted-slate">
-              Menampilkan {visibleProducts.length} kurasi highlight dari {PRODUCTS.length} koleksi
+              Menampilkan {visibleProducts.length} kurasi highlight dari {products.length} koleksi
               aktif.
             </p>
             <button
@@ -411,7 +411,7 @@ export const HomePage: React.FC = () => {
               onClick={() => navigate({ page: 'catalog', category: 'all' })}
               className="px-8 py-3.5 bg-canvas border border-ink text-ink text-[12px] font-semibold uppercase tracking-widest hover:bg-ink hover:text-canvas transition-colors inline-flex items-center gap-2 cursor-pointer"
             >
-              <span>Kepoin Semua Koleksi ({PRODUCTS.length})</span>
+              <span>Kepoin Semua Koleksi ({products.length})</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>

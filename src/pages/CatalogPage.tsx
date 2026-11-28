@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { useStore } from '../context/StoreContext';
-import { PRODUCTS } from '../data/products';
 import { SilhouetteFit } from '../types';
 
 type QuickCategory = 'all' | 'pria' | 'wanita' | 'outerwear' | 'tops' | 'pants';
@@ -47,7 +46,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   initialCategory = 'all',
   initialSearch = '',
 }) => {
-  const { navigate, setSizeGuideOpen } = useStore();
+  const { navigate, setSizeGuideOpen, products } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const urlCat = parseCategoryParam(searchParams.get('category'), initialCategory);
@@ -90,7 +89,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   };
 
   const filteredProducts = useMemo(() => {
-    let list = [...PRODUCTS];
+    let list = [...products];
 
     // Quick category filter
     if (quickCat === 'pria') {
@@ -254,7 +253,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
           <div className="mt-8 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
             {(
               [
-                { id: 'all', label: `Semua (${PRODUCTS.length})` },
+                { id: 'all', label: `Semua (${products.length})` },
                 { id: 'pria', label: 'Pria' },
                 { id: 'wanita', label: 'Wanita' },
                 { id: 'outerwear', label: 'Outerwear' },
@@ -379,7 +378,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
           <div className="flex items-center gap-4">
             <span className="hidden md:inline text-[12px] text-muted-slate tabular-nums">
               Menampilkan <strong className="text-ink">{filteredProducts.length}</strong> dari{' '}
-              {PRODUCTS.length} produk
+              {products.length} produk
             </span>
 
             <div className="relative flex items-center border border-hairline bg-canvas hover:border-ink transition-colors">

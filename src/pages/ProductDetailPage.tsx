@@ -4,7 +4,6 @@ import { ArrowRight, Check, Heart, Minus, Plus, Ruler, Share2, Star } from 'luci
 import { EditorialImage } from '../components/EditorialImage';
 import { ProductCard } from '../components/ProductCard';
 import { useStore } from '../context/StoreContext';
-import { PRODUCTS } from '../data/products';
 import { formatIDR } from '../utils/format';
 
 interface ProductDetailPageProps {
@@ -14,10 +13,10 @@ interface ProductDetailPageProps {
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug: propSlug }) => {
   const { slug: paramSlug } = useParams<{ slug: string }>();
   const resolvedSlug = propSlug ?? paramSlug ?? '';
-  const { navigate, addToCart, wishlistIds, toggleWishlist, setSizeGuideOpen, showToast } =
+  const { products, navigate, addToCart, wishlistIds, toggleWishlist, setSizeGuideOpen, showToast } =
     useStore();
 
-  const product = PRODUCTS.find((p) => p.slug === resolvedSlug);
+  const product = products.find((p) => p.slug === resolvedSlug);
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
@@ -106,12 +105,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug: prop
   };
 
   const relatedProducts = [
-    ...PRODUCTS.filter(
+    ...products.filter(
       (p) =>
         p.id !== product.id &&
         (p.category === product.category || p.department === product.department)
     ),
-    ...PRODUCTS.filter(
+    ...products.filter(
       (p) =>
         p.id !== product.id &&
         p.category !== product.category &&
