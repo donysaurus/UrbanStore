@@ -238,7 +238,16 @@ export const AccountPage: React.FC = () => {
                           })}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest border ${
+                            order.isPaid
+                              ? 'bg-emerald-700 text-canvas border-emerald-700'
+                              : 'bg-surface-alt text-terracotta border-terracotta'
+                          }`}
+                        >
+                          {order.isPaid ? 'LUNAS' : 'BELUM LUNAS'}
+                        </span>
                         <span className="px-2.5 py-1 bg-surface-alt border border-hairline text-[10px] font-semibold uppercase tracking-widest text-ink">
                           {order.status}
                         </span>
@@ -249,7 +258,7 @@ export const AccountPage: React.FC = () => {
                           }
                           className="text-[11px] font-semibold uppercase tracking-widest text-terracotta hover:underline cursor-pointer"
                         >
-                          Detail Struk ↗
+                          {order.isPaid ? 'Lihat Invoice ↗' : 'Bayar & Invoice ↗'}
                         </button>
                       </div>
                     </div>

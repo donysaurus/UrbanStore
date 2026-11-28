@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   PackageCheck,
+  Printer,
   Upload,
 } from 'lucide-react';
 import { EditorialImage } from '../components/EditorialImage';
@@ -165,8 +166,16 @@ export const OrderSuccessPage: React.FC<OrderSuccessPageProps> = ({
                       : 'bg-surface-alt text-terracotta border-terracotta'
                   }`}
                 >
-                  {isPaid ? 'LUNAS' : 'BELUM LUNAS'}
+                  INVOICE · {isPaid ? 'LUNAS' : 'BELUM LUNAS'}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink border border-hairline px-2.5 py-1 hover:border-ink cursor-pointer"
+                >
+                  <Printer className="w-3 h-3" />
+                  <span>Cetak Invoice</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => handleCopyText(order.orderNumber, 'Nomor Order')}

@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Database, Package, RefreshCw, ShieldAlert, Tag } 
 import { useAuth } from '../context/useAuth';
 import { useStore } from '../context/StoreContext';
 import {
+  adminConfirmOrderPayment,
   adminCreateProduct,
   adminCreatePromoCode,
   adminDeleteProduct,
@@ -420,9 +421,20 @@ export const AdminDashboardPage: React.FC = () => {
                             {new Date(order.createdAt).toLocaleString('id-ID')}
                           </span>
                         </div>
-                        <span className="text-[15px] font-semibold text-ink tabular-nums">
-                          {formatIDR(order.total)}
-                        </span>
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest border ${
+                              order.isPaid
+                                ? 'bg-emerald-700 text-canvas border-emerald-700'
+                                : 'bg-surface-alt text-terracotta border-terracotta'
+                            }`}
+                          >
+                            {order.isPaid ? 'LUNAS' : 'BELUM LUNAS'}
+                          </span>
+                          <span className="text-[15px] font-semibold text-ink tabular-nums">
+                            {formatIDR(order.total)}
+                          </span>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-[13px]">
@@ -436,6 +448,23 @@ export const AdminDashboardPage: React.FC = () => {
                             {order.customer.city}, {order.customer.province}{' '}
                             {order.customer.postalCode}
                           </p>
+                          {order.paymentProofUrl && (
+                            <div className="pt-2 flex items-center gap-2.5">
+                              <img
+                                src={order.paymentProofUrl}
+                                alt="Bukti Transfer"
+                                className="w-12 h-12 object-cover border border-hairline shrink-0"
+                              />
+                              <a
+                                href={order.paymentProofUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[11px] font-semibold uppercase tracking-wider text-terracotta underline"
+                              >
+                                Lihat Bukti Transfer ↗
+                              </a>
+                            </div>
+                          )}
                         </div>
 
                         <div className="lg:col-span-4 space-y-1">
@@ -447,6 +476,23 @@ export const AdminDashboardPage: React.FC = () => {
                               {item.name} ({item.size}, {item.colorName}) ×{item.quantity}
                             </p>
                           ))}
+                          {!order.isPaid && order.status === 'Menunggu Pembayaran' && order.id && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await adminConfirmOrderPayment(order.id!);
+                                if (res.ok) {
+                                  showToast(`Pembayaran #${order.orderNumber} dikonfirmasi LUNAS!`, 'success');
+                                  await loadAdminData();
+                                } else {
+                                  showToast(res.error || 'Gagal konfirmasi pembayaran.', 'error');
+                                }
+                              }}
+                              className="mt-2 px-3 py-1.5 bg-emerald-700 text-canvas text-[10px] font-semibold uppercase tracking-widest hover:bg-emerald-800 cursor-pointer"
+                            >
+                              Konfirmasi Pembayaran (Lunas)
+                            </button>
+                          )}
                         </div>
 
                         <div className="lg:col-span-3 space-y-2">

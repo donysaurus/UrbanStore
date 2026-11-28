@@ -510,9 +510,29 @@ export async function adminUpdateOrderStatus(
   status: OrderStatus,
   trackingNumber: string | null
 ): Promise<{ ok: boolean; error?: string }> {
+  const isPaid = status === 'Diproses Kurator' || status === 'Dikirim' || status === 'Selesai';
   const { error } = await supabase
     .from('orders')
-    .update({ status, tracking_number: trackingNumber?.trim() || null })
+    .update({
+      status,
+      is_paid: isPaid,
+      tracking_number: trackingNumber?.trim() || null,
+    })
+    .eq('id', orderId);
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export async function adminConfirmOrderPayment(
+  orderId: string
+): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await supabase
+    .from('orders')
+    .update({
+      is_paid: true,
+      status: 'Diproses Kurator',
+    })
     .eq('id', orderId);
 
   if (error) return { ok: false, error: error.message };
