@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Bodoni Moda", Georgia, serif;
+  --font-serif: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 
   --color-canvas: #FAF7F2;
@@ -37,6 +37,7 @@
 
 .font-editorial {
   font-family: var(--font-serif);
+  font-weight: 600;
 }
 
 .tabular-nums {
