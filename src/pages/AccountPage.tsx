@@ -253,6 +253,12 @@ export const AccountPage: React.FC = () => {
                           {order.status}
                         </span>
                         <Link
+                          to={`/track-order/${encodeURIComponent(order.orderNumber)}`}
+                          className="text-[11px] font-semibold uppercase tracking-widest text-ink hover:underline"
+                        >
+                          Lacak ↗
+                        </Link>
+                        <Link
                           to={
                             order.isPaid
                               ? `/order/${encodeURIComponent(order.orderNumber)}/invoice`

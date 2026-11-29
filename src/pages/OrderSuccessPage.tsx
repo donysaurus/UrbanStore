@@ -169,6 +169,13 @@ export const OrderSuccessPage: React.FC<OrderSuccessPageProps> = ({
                   INVOICE · {isPaid ? 'LUNAS' : 'BELUM LUNAS'}
                 </span>
                 <Link
+                  to={`/track-order/${encodeURIComponent(order.orderNumber)}`}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink border border-hairline px-2.5 py-1 hover:border-ink"
+                >
+                  <PackageCheck className="w-3 h-3" />
+                  <span>Lacak Pengiriman</span>
+                </Link>
+                <Link
                   to={`/order/${encodeURIComponent(order.orderNumber)}/invoice`}
                   className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink border border-hairline px-2.5 py-1 hover:border-ink"
                 >

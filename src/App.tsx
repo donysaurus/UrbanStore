@@ -32,6 +32,9 @@ const OrderSuccessPage = lazy(() =>
 const InvoicePage = lazy(() =>
   import('./pages/InvoicePage').then((m) => ({ default: m.InvoicePage }))
 );
+const TrackOrderPage = lazy(() =>
+  import('./pages/TrackOrderPage').then((m) => ({ default: m.TrackOrderPage }))
+);
 const LoginPage = lazy(() =>
   import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
@@ -135,6 +138,8 @@ export default function App() {
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/order-success/:orderNumber" element={<OrderSuccessPage />} />
                 <Route path="/order/:orderNumber/invoice" element={<InvoicePage />} />
+                <Route path="/track-order" element={<TrackOrderPage />} />
+                <Route path="/track-order/:orderNumber" element={<TrackOrderPage />} />
 
                 {/* Info & Legal Pages */}
                 <Route path="/size-guide" element={<SizeGuidePage />} />
