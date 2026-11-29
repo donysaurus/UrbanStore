@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowUpRight, LogOut, Package, Shield, User } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useStore } from '../context/StoreContext';
@@ -251,15 +252,16 @@ export const AccountPage: React.FC = () => {
                         <span className="px-2.5 py-1 bg-surface-alt border border-hairline text-[10px] font-semibold uppercase tracking-widest text-ink">
                           {order.status}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            navigate({ page: 'order-success', orderNumber: order.orderNumber })
+                        <Link
+                          to={
+                            order.isPaid
+                              ? `/order/${encodeURIComponent(order.orderNumber)}/invoice`
+                              : `/order-success/${encodeURIComponent(order.orderNumber)}`
                           }
-                          className="text-[11px] font-semibold uppercase tracking-widest text-terracotta hover:underline cursor-pointer"
+                          className="text-[11px] font-semibold uppercase tracking-widest text-terracotta hover:underline"
                         >
                           {order.isPaid ? 'Lihat Invoice ↗' : 'Bayar & Invoice ↗'}
-                        </button>
+                        </Link>
                       </div>
                     </div>
 

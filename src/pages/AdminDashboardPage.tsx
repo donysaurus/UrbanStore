@@ -20,7 +20,7 @@ import {
 import { OrderRecord, OrderStatus, Product, PromoCodeRecord } from '../types';
 import { formatIDR } from '../utils/format';
 
-type AdminTab = 'orders' | 'inventory' | 'promos';
+type AdminTab = 'overview' | 'orders' | 'inventory' | 'promos';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'Menunggu Pembayaran',
@@ -30,11 +30,19 @@ const ORDER_STATUSES: OrderStatus[] = [
   'Dibatalkan',
 ];
 
-export const AdminDashboardPage: React.FC = () => {
+interface AdminDashboardPageProps {
+  section?: AdminTab;
+}
+
+export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section = 'orders' }) => {
   const { isAuthenticated, isAdmin, isLoading, profile } = useAuth();
   const { isSupabaseSynced, dbSyncError, refreshCatalog, navigate, showToast } = useStore();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('orders');
+  const [activeTab, setActiveTab] = useState<AdminTab>(section);
+
+  useEffect(() => {
+    setActiveTab(section);
+  }, [section]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [adminProducts, setAdminProducts] = useState<Product[]>([]);
   const [promos, setPromos] = useState<PromoCodeRecord[]>([]);

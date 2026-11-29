@@ -1,14 +1,12 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { CartDrawer } from './components/CartDrawer';
-import { Footer } from './components/Footer';
-import { Navbar } from './components/Navbar';
-import { SearchModal } from './components/SearchModal';
-import { SizeGuideModal } from './components/SizeGuideModal';
-import { Toast } from './components/Toast';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { StoreProvider, useStore } from './context/StoreContext';
+import { AdminLayout } from './layouts/AdminLayout';
+import { AuthLayout } from './layouts/AuthLayout';
+import { StorefrontLayout } from './layouts/StorefrontLayout';
 import { HomePage } from './pages/HomePage';
+import { AdminRoute, GuestOnlyRoute, ProtectedRoute } from './routes/RouteGuards';
 
 const CatalogPage = lazy(() =>
   import('./pages/CatalogPage').then((m) => ({ default: m.CatalogPage }))
@@ -31,6 +29,9 @@ const WishlistPage = lazy(() =>
 const OrderSuccessPage = lazy(() =>
   import('./pages/OrderSuccessPage').then((m) => ({ default: m.OrderSuccessPage }))
 );
+const InvoicePage = lazy(() =>
+  import('./pages/InvoicePage').then((m) => ({ default: m.InvoicePage }))
+);
 const LoginPage = lazy(() =>
   import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
@@ -40,12 +41,24 @@ const AccountPage = lazy(() =>
 const AdminDashboardPage = lazy(() =>
   import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
+const SizeGuidePage = lazy(() =>
+  import('./pages/info/InfoPages').then((m) => ({ default: m.SizeGuidePage }))
+);
+const ShippingReturnsPage = lazy(() =>
+  import('./pages/info/InfoPages').then((m) => ({ default: m.ShippingReturnsPage }))
+);
+const PrivacyPage = lazy(() =>
+  import('./pages/info/InfoPages').then((m) => ({ default: m.PrivacyPage }))
+);
+const TermsPage = lazy(() =>
+  import('./pages/info/InfoPages').then((m) => ({ default: m.TermsPage }))
+);
 
 const PageFallback: React.FC = () => (
   <div className="w-full py-28 flex flex-col items-center justify-center bg-canvas">
     <div className="w-6 h-6 border-2 border-ink border-t-transparent animate-spin mb-3" />
     <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-slate">
-      Memuat Koleksi...
+      Memuat Halaman...
     </span>
   </div>
 );
@@ -84,49 +97,62 @@ const NotFoundPage: React.FC = () => {
   );
 };
 
-const AppShell: React.FC = () => {
-  return (
-    <div className="min-h-screen flex flex-col bg-canvas text-ink">
-      <Navbar />
-
-      <main className="flex-1 pt-16">
-        <Suspense fallback={<PageFallback />}>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/catalog" element={<CatalogPage />} />
-            <Route path="/products" element={<CatalogPage />} />
-            <Route path="/product/:slug" element={<ProductDetailPage />} />
-            <Route path="/lookbook" element={<LookbookPage />} />
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/checkout" element={<CheckoutPage />} />
-            <Route path="/wishlist" element={<WishlistPage />} />
-            <Route path="/order-success/:orderNumber" element={<OrderSuccessPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<LoginPage />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="/admin" element={<AdminDashboardPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
-      </main>
-
-      <Footer />
-
-      {/* Global Overlays */}
-      <CartDrawer />
-      <SizeGuideModal />
-      <SearchModal />
-      <Toast />
-    </div>
-  );
-};
-
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <StoreProvider>
-          <AppShell />
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              {/* 1. Auth Routes (Minimal Layout + GuestOnly Guard) */}
+              <Route element={<GuestOnlyRoute />}>
+                <Route element={<AuthLayout />}>
+                  <Route path="/login" element={<LoginPage initialMode="login" />} />
+                  <Route path="/register" element={<LoginPage initialMode="register" />} />
+                </Route>
+              </Route>
+
+              {/* 2. Admin Routes (Dedicated AdminLayout + AdminRoute Guard) */}
+              <Route element={<AdminRoute />}>
+                <Route path="/admin" element={<AdminLayout />}>
+                  <Route index element={<Navigate to="/admin/orders" replace />} />
+                  <Route path="overview" element={<AdminDashboardPage section="overview" />} />
+                  <Route path="orders" element={<AdminDashboardPage section="orders" />} />
+                  <Route path="products" element={<AdminDashboardPage section="inventory" />} />
+                  <Route path="promos" element={<AdminDashboardPage section="promos" />} />
+                </Route>
+              </Route>
+
+              {/* 3. Public & Customer Storefront Routes */}
+              <Route element={<StorefrontLayout />}>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/catalog" element={<CatalogPage />} />
+                <Route path="/products" element={<CatalogPage />} />
+                <Route path="/product/:slug" element={<ProductDetailPage />} />
+                <Route path="/lookbook" element={<LookbookPage />} />
+                <Route path="/cart" element={<CartPage />} />
+                <Route path="/wishlist" element={<WishlistPage />} />
+                <Route path="/checkout" element={<CheckoutPage />} />
+                <Route path="/order-success/:orderNumber" element={<OrderSuccessPage />} />
+                <Route path="/order/:orderNumber/invoice" element={<InvoicePage />} />
+
+                {/* Info & Legal Pages */}
+                <Route path="/size-guide" element={<SizeGuidePage />} />
+                <Route path="/shipping-returns" element={<ShippingReturnsPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/terms" element={<TermsPage />} />
+
+                {/* Protected Customer Account Routes */}
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/account" element={<AccountPage />} />
+                  <Route path="/account/orders" element={<AccountPage />} />
+                  <Route path="/account/profile" element={<AccountPage />} />
+                </Route>
+
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Routes>
+          </Suspense>
         </StoreProvider>
       </AuthProvider>
     </BrowserRouter>

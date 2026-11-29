@@ -4,14 +4,22 @@ import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck, UserCheck } from 'lucide-re
 import { useAuth } from '../context/useAuth';
 import { useStore } from '../context/StoreContext';
 
-export const LoginPage: React.FC = () => {
+interface LoginPageProps {
+  initialMode?: 'login' | 'register';
+}
+
+export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) => {
   const { signInWithEmail, signUpWithEmail, isAuthenticated, isAdmin, isLoading } = useAuth();
   const { showToast, navigate: storeNavigate } = useStore();
   const routerNavigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectTarget = searchParams.get('redirect');
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');

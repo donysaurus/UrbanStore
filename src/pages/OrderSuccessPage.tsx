@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -168,14 +168,13 @@ export const OrderSuccessPage: React.FC<OrderSuccessPageProps> = ({
                 >
                   INVOICE · {isPaid ? 'LUNAS' : 'BELUM LUNAS'}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink border border-hairline px-2.5 py-1 hover:border-ink cursor-pointer"
+                <Link
+                  to={`/order/${encodeURIComponent(order.orderNumber)}/invoice`}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink border border-hairline px-2.5 py-1 hover:border-ink"
                 >
                   <Printer className="w-3 h-3" />
-                  <span>Cetak Invoice</span>
-                </button>
+                  <span>Lihat &amp; Cetak Invoice</span>
+                </Link>
                 <button
                   type="button"
                   onClick={() => handleCopyText(order.orderNumber, 'Nomor Order')}

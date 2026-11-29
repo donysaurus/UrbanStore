@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { HERO_MEDIA } from '../data/products';
@@ -63,13 +64,12 @@ export const Footer: React.FC = () => {
               </h4>
               <ul className="flex flex-col gap-2.5 text-[13px] text-muted-slate">
                 <li>
-                  <button
-                    type="button"
-                    onClick={() => setSizeGuideOpen(true)}
-                    className="hover:text-ink transition-colors cursor-pointer"
+                  <Link
+                    to="/size-guide"
+                    className="hover:text-ink transition-colors"
                   >
                     Size Guide (CM)
-                  </button>
+                  </Link>
                 </li>
                 <li>
                   <button
@@ -81,15 +81,12 @@ export const Footer: React.FC = () => {
                   </button>
                 </li>
                 <li>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      showToast('Tukar size bebas ribet 7 hari kerja via kurir pickup!', 'info')
-                    }
-                    className="hover:text-ink transition-colors cursor-pointer text-left"
+                  <Link
+                    to="/shipping-returns"
+                    className="hover:text-ink transition-colors text-left"
                   >
-                    Pengiriman & Retur
-                  </button>
+                    Pengiriman &amp; Retur
+                  </Link>
                 </li>
                 <li>
                   <button
@@ -150,25 +147,13 @@ export const Footer: React.FC = () => {
 
           <div className="pt-6 border-t border-hairline flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[12px] text-muted-slate">
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  showToast('Data pesanan lo aman & cuma dipakai buat proses pengiriman.', 'info')
-                }
-                className="hover:text-ink transition-colors cursor-pointer"
-              >
+              <Link to="/privacy" className="hover:text-ink transition-colors">
                 Privacy Policy
-              </button>
+              </Link>
               <span className="text-hairline">|</span>
-              <button
-                type="button"
-                onClick={() =>
-                  showToast('Garansi tukar size 7 hari berlaku untuk tag utuh & belum dicuci.', 'info')
-                }
-                className="hover:text-ink transition-colors cursor-pointer"
-              >
-                Terms & Conditions
-              </button>
+              <Link to="/terms" className="hover:text-ink transition-colors">
+                Terms &amp; Conditions
+              </Link>
             </div>
             <p>© 2026 UrbanStore. Curated Fashion System.</p>
           </div>
