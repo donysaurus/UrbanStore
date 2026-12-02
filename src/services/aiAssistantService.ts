@@ -13,8 +13,20 @@ const GEMINI_MODELS = [
   'gemini-3.8-flash',
 ];
 
-function getGeminiApiKey(): string {
+function getCsGeminiApiKey(): string {
   return (
+    import.meta.env.VITE_CS_GEMINI_API_KEY ||
+    import.meta.env.CS_GEMINI_API_KEY ||
+    import.meta.env.VITE_GEMINI_API_KEY ||
+    import.meta.env.GEMINI_API_KEY ||
+    ''
+  ).trim();
+}
+
+function getAdminGeminiApiKey(): string {
+  return (
+    import.meta.env.VITE_ADMIN_GEMINI_API_KEY ||
+    import.meta.env.ADMIN_GEMINI_API_KEY ||
     import.meta.env.VITE_GEMINI_API_KEY ||
     import.meta.env.GEMINI_API_KEY ||
     ''
@@ -22,7 +34,7 @@ function getGeminiApiKey(): string {
 }
 
 export function isGeminiConfigured(): boolean {
-  return Boolean(getGeminiApiKey());
+  return Boolean(getCsGeminiApiKey());
 }
 
 /**
@@ -83,11 +95,11 @@ export async function askUrbanStoreAi(params: {
   userMessage: string;
   products: Product[];
 }): Promise<{ ok: true; reply: string } | { ok: false; error: string }> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = getCsGeminiApiKey();
   if (!apiKey) {
     return {
       ok: false,
-      error: 'GEMINI_API_KEY belum terkonfigurasi di .env atau environment server.',
+      error: 'CS_GEMINI_API_KEY belum terkonfigurasi di .env atau environment server.',
     };
   }
 
@@ -169,11 +181,11 @@ export async function generateProductDescriptionAi(input: {
   modelInfo?: string;
   sizes?: string[];
 }): Promise<{ ok: true; description: string } | { ok: false; error: string }> {
-  const apiKey = getGeminiApiKey();
+  const apiKey = getAdminGeminiApiKey();
   if (!apiKey) {
     return {
       ok: false,
-      error: 'GEMINI_API_KEY belum terkonfigurasi di .env atau environment server.',
+      error: 'ADMIN_GEMINI_API_KEY belum terkonfigurasi di .env atau environment server.',
     };
   }
 

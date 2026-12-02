@@ -6,7 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    envPrefix: ['VITE_', 'SUPABASE_', 'GEMINI_'],
+    envPrefix: ['VITE_', 'SUPABASE_', 'GEMINI_', 'CS_GEMINI_', 'ADMIN_GEMINI_'],
     plugins: [
       react(),
       tailwindcss(),
