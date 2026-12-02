@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ArrowLeft, LayoutDashboard, LogOut, Package, ShoppingBag, Sparkles, Tag } from 'lucide-react';
+import { ArrowLeft, BarChart3, LayoutDashboard, LogOut, Package, ShoppingBag, Sparkles, Tag } from 'lucide-react';
 import { Toast } from '../components/Toast';
 import { useAuth } from '../context/useAuth';
 
 const ADMIN_NAV = [
   { to: '/admin/overview', label: 'Overview', icon: LayoutDashboard },
+  { to: '/admin/reports', label: 'Laporan', icon: BarChart3 },
   { to: '/admin/orders', label: 'Pesanan', icon: ShoppingBag },
   { to: '/admin/products', label: 'Produk & Stok', icon: Package },
   { to: '/admin/promos', label: 'Kode Promo', icon: Tag },

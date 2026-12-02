@@ -264,3 +264,96 @@ ATURAN WAJIB:
 
   return { ok: false, error: lastError };
 }
+
+export async function generateBusinessInsightAi(summary: {
+  periodLabel: string;
+  totalRevenue: number;
+  paidRevenue: number;
+  pendingRevenue: number;
+  totalOrders: number;
+  completedOrders: number;
+  cancelledOrders: number;
+  aov: number;
+  totalUnits: number;
+  topProducts: Array<{ name: string; qty: number; revenue: number }>;
+  lowStockCount: number;
+  topCities: Array<{ city: string; count: number }>;
+}): Promise<{ ok: true; insight: string } | { ok: false; error: string }> {
+  const apiKey = getAdminGeminiApiKey();
+  if (!apiKey) {
+    return {
+      ok: false,
+      error: 'ADMIN_GEMINI_API_KEY belum terkonfigurasi di .env atau environment server.',
+    };
+  }
+
+  const topProdText =
+    summary.topProducts.length > 0
+      ? summary.topProducts.map((p, i) => `${i + 1}. ${p.name} (${p.qty} pcs, ${formatIDR(p.revenue)})`).join('; ')
+      : 'Belum ada penjualan produk';
+
+  const topCityText =
+    summary.topCities.length > 0
+      ? summary.topCities.map((c) => `${c.city} (${c.count} order)`).join(', ')
+      : 'Belum ada data kota';
+
+  const prompt = `Kamu adalah Business Analyst e-commerce fashion UrbanStore. Analisa data laporan penjualan periode "${summary.periodLabel}" berikut dan berikan 4 poin rekomendasi aksi yang konkret, jujur sesuai angka, dan mudah dieksekusi oleh pemilik toko:
+
+- Total Omzet Valid: ${formatIDR(summary.totalRevenue)} (Lunas: ${formatIDR(summary.paidRevenue)}, Menunggu Bayar: ${formatIDR(summary.pendingRevenue)})
+- Total Pesanan: ${summary.totalOrders} (Selesai: ${summary.completedOrders}, Dibatalkan: ${summary.cancelledOrders})
+- Average Order Value (AOV): ${formatIDR(summary.aov)}
+- Total Unit Terjual: ${summary.totalUnits} pcs
+- Varian Stok Kritis (<=3 pcs): ${summary.lowStockCount} varian
+- Produk Terlaris: ${topProdText}
+- Kota Teratas: ${topCityText}
+
+ATURAN FORMAT:
+1. Jawab dalam Bahasa Indonesia yang profesional, padat, dan langsung ke poin aksi.
+2. Gunakan penomoran 1., 2., 3., 4. saja.
+3. Dilarang memakai tanda bintang (* atau **), tanda pagar (#), atau backtick (\`).`;
+
+  const payload = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.4,
+      maxOutputTokens: 700,
+    },
+  };
+
+  let lastError = 'Gagal membuat analisa AI.';
+
+  for (const model of GEMINI_MODELS) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const data = await response.json();
+      if (!response.ok) {
+        lastError = data?.error?.message || `HTTP ${response.status}`;
+        if ([400, 404, 429, 500, 503].includes(response.status)) continue;
+        return { ok: false, error: lastError };
+      }
+
+      const rawText: string =
+        data?.candidates?.[0]?.content?.parts
+          ?.map((part: { text?: string }) => part.text || '')
+          .join('') || '';
+
+      if (!rawText.trim()) {
+        return { ok: false, error: 'AI tidak mengembalikan analisa.' };
+      }
+
+      return { ok: true, insight: sanitizeAiText(rawText) };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : 'Koneksi ke layanan AI gagal.';
+    }
+  }
+
+  return { ok: false, error: lastError };
+}
