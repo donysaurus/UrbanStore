@@ -19,7 +19,7 @@ import {
   fetchCatalogFromSupabase,
   uploadProductImageToSupabase,
 } from '../services/storeService';
-import { OrderRecord, OrderStatus, Product, PromoCodeRecord, UserProfile } from '../types';
+import { OrderRecord, OrderStatus, Product, PromoCodeRecord, SilhouetteFit, UserProfile } from '../types';
 import { formatIDR } from '../utils/format';
 
 type AdminTab = 'overview' | 'orders' | 'inventory' | 'promos' | 'ai-quota';
@@ -35,6 +35,29 @@ const ORDER_STATUSES: OrderStatus[] = [
 interface AdminDashboardPageProps {
   section?: AdminTab;
 }
+
+const SIZE_PRESETS: Array<{
+  size: string;
+  chestOrWaistCm: number;
+  lengthCm: number;
+  shoulderOrOpeningCm: number;
+}> = [
+  { size: 'XS', chestOrWaistCm: 52, lengthCm: 65, shoulderOrOpeningCm: 46 },
+  { size: 'S', chestOrWaistCm: 55, lengthCm: 68, shoulderOrOpeningCm: 48 },
+  { size: 'M', chestOrWaistCm: 58, lengthCm: 71, shoulderOrOpeningCm: 50 },
+  { size: 'L', chestOrWaistCm: 61, lengthCm: 74, shoulderOrOpeningCm: 52 },
+  { size: 'XL', chestOrWaistCm: 64, lengthCm: 77, shoulderOrOpeningCm: 54 },
+  { size: '2XL', chestOrWaistCm: 67, lengthCm: 79, shoulderOrOpeningCm: 56 },
+];
+
+const INITIAL_SIZE_STOCKS: Record<string, { enabled: boolean; stock: number }> = {
+  XS: { enabled: false, stock: 5 },
+  S: { enabled: true, stock: 10 },
+  M: { enabled: true, stock: 10 },
+  L: { enabled: true, stock: 10 },
+  XL: { enabled: true, stock: 5 },
+  '2XL': { enabled: false, stock: 5 },
+};
 
 export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section = 'orders' }) => {
   const { isAuthenticated, isAdmin, isLoading, profile } = useAuth();
@@ -67,19 +90,55 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
   const [newPromoMin, setNewPromoMin] = useState('0');
 
   // New product form
+  const [showCreateForm, setShowCreateForm] = useState(true);
   const [prodName, setProdName] = useState('');
+  const [prodSku, setProdSku] = useState('');
   const [prodCategory, setProdCategory] = useState<'pria' | 'wanita' | 'unisex'>('pria');
   const [prodDept, setProdDept] = useState<
     'Outerwear' | 'T-Shirts & Tops' | 'Pants & Trousers' | 'Blazers & Tailoring'
   >('Outerwear');
+  const [prodSubCategory, setProdSubCategory] = useState('');
   const [prodPrice, setProdPrice] = useState('249000');
+  const [prodMaterial, setProdMaterial] = useState('');
+  const [prodFitType, setProdFitType] = useState<SilhouetteFit>('Reguler');
+  const [prodBestSeller, setProdBestSeller] = useState(false);
+  const [prodColorName, setProdColorName] = useState('Onyx Black');
+  const [prodColorHex, setProdColorHex] = useState('#111111');
   const [prodSpec, setProdSpec] = useState('');
-  const [prodImage, setProdImage] = useState('');
-  const [prodStockM, setProdStockM] = useState('10');
-  const [prodStockL, setProdStockL] = useState('10');
+  const [prodModelInfo, setProdModelInfo] = useState('');
+  const [prodDescription, setProdDescription] = useState('');
+  const [prodDetails, setProdDetails] = useState('');
+  const [prodCare, setProdCare] = useState('');
+  const [prodImages, setProdImages] = useState<string[]>([]);
+  const [prodImageUrlInput, setProdImageUrlInput] = useState('');
+  const [sizeStocks, setSizeStocks] =
+    useState<Record<string, { enabled: boolean; stock: number }>>(INITIAL_SIZE_STOCKS);
   const [creatingProd, setCreatingProd] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadInfo, setUploadInfo] = useState<string | null>(null);
+
+  const resetCreateForm = () => {
+    setProdName('');
+    setProdSku('');
+    setProdCategory('pria');
+    setProdDept('Outerwear');
+    setProdSubCategory('');
+    setProdPrice('249000');
+    setProdMaterial('');
+    setProdFitType('Reguler');
+    setProdBestSeller(false);
+    setProdColorName('Onyx Black');
+    setProdColorHex('#111111');
+    setProdSpec('');
+    setProdModelInfo('');
+    setProdDescription('');
+    setProdDetails('');
+    setProdCare('');
+    setProdImages([]);
+    setProdImageUrlInput('');
+    setSizeStocks(INITIAL_SIZE_STOCKS);
+    setUploadInfo(null);
+  };
 
   // Edit product state
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -573,165 +632,479 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
         {/* TAB 2: INVENTORY */}
         {activeTab === 'inventory' && (
           <div className="space-y-6">
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!prodName.trim()) return;
-                setCreatingProd(true);
-                const res = await adminCreateProduct({
-                  name: prodName,
-                  category: prodCategory,
-                  department: prodDept,
-                  price: Number(prodPrice) || 0,
-                  shortSpec: prodSpec,
-                  description: prodSpec,
-                  material: '100% Cotton',
-                  fitType: 'Boxy Fit',
-                  imageUrl: prodImage,
-                  colorName: 'Onyx Black',
-                  colorHex: '#111111',
-                  sizes: [
-                    { size: 'M', stock: Number(prodStockM) || 0, chestOrWaistCm: 58, lengthCm: 71, shoulderOrOpeningCm: 50 },
-                    { size: 'L', stock: Number(prodStockL) || 0, chestOrWaistCm: 61, lengthCm: 74, shoulderOrOpeningCm: 52 },
-                  ],
-                });
-                setCreatingProd(false);
-                if (res.ok) {
-                  showToast('Produk baru berhasil ditambahkan!', 'success');
-                  setProdName('');
-                  setProdSpec('');
-                  setProdImage('');
-                  await loadAdminData();
-                  await refreshCatalog();
-                } else {
-                  showToast(res.error || 'Gagal menambah produk.', 'error');
-                }
-              }}
-              className="border border-hairline bg-surface-alt p-5 space-y-4"
-            >
-              <h3 className="text-[12px] font-semibold uppercase tracking-widest text-ink">
-                + Tambah Produk Real Baru
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama Produk *"
-                  value={prodName}
-                  onChange={(e) => setProdName(e.target.value)}
-                  className="h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
-                />
-                <select
-                  value={prodCategory}
-                  onChange={(e) => setProdCategory(e.target.value as 'pria' | 'wanita' | 'unisex')}
-                  className="h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
-                >
-                  <option value="pria">Kategori: Pria</option>
-                  <option value="wanita">Kategori: Wanita</option>
-                  <option value="unisex">Kategori: Unisex</option>
-                </select>
-                <select
-                  value={prodDept}
-                  onChange={(e) =>
-                    setProdDept(
-                      e.target.value as
-                        | 'Outerwear'
-                        | 'T-Shirts & Tops'
-                        | 'Pants & Trousers'
-                        | 'Blazers & Tailoring'
-                    )
+            <div className="flex items-center justify-between">
+              <h2 className="text-[12px] font-semibold uppercase tracking-widest text-muted-slate">
+                Manajemen Produk &amp; Stok ({adminProducts.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowCreateForm((v) => !v)}
+                className="px-4 py-2 bg-ink text-canvas text-[11px] font-semibold uppercase tracking-widest hover:bg-neutral-800 cursor-pointer"
+              >
+                {showCreateForm ? 'Tutup Form' : '+ Tambah Produk Baru'}
+              </button>
+            </div>
+
+            {showCreateForm && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!prodName.trim()) return;
+                  const activeVariants = SIZE_PRESETS.filter((p) => sizeStocks[p.size]?.enabled).map(
+                    (p) => ({
+                      ...p,
+                      stock: Math.max(0, Number(sizeStocks[p.size]?.stock) || 0),
+                    })
+                  );
+                  if (activeVariants.length === 0) {
+                    showToast('Pilih minimal 1 ukuran (XS - 2XL).', 'error');
+                    return;
                   }
-                  className="h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
-                >
-                  <option value="Outerwear">Outerwear</option>
-                  <option value="T-Shirts & Tops">T-Shirts &amp; Tops</option>
-                  <option value="Pants & Trousers">Pants &amp; Trousers</option>
-                  <option value="Blazers & Tailoring">Blazers &amp; Tailoring</option>
-                </select>
-                <input
-                  type="number"
-                  required
-                  min={0}
-                  placeholder="Harga (IDR) *"
-                  value={prodPrice}
-                  onChange={(e) => setProdPrice(e.target.value)}
-                  className="h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
-                />
-                <div className="sm:col-span-2 space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <label className="h-10 px-3 bg-canvas border border-hairline text-[12px] font-semibold uppercase tracking-wider text-ink inline-flex items-center cursor-pointer hover:border-ink shrink-0">
-                      <span>{uploadingImage ? 'Mengompres WebP...' : 'Upload Foto (Max 5MB)'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingImage}
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setUploadingImage(true);
-                          setUploadInfo(null);
-                          const res = await uploadProductImageToSupabase(file);
-                          setUploadingImage(false);
-                          if (res.ok && res.url) {
-                            setProdImage(res.url);
-                            const origKb = Math.round((res.originalSize ?? 0) / 1024);
-                            const compKb = Math.round((res.compressedSize ?? 0) / 1024);
-                            setUploadInfo(`WebP siap (${origKb} KB → ${compKb} KB)`);
-                            showToast('Gambar dikompres ke WebP & berhasil diupload!', 'success');
-                          } else {
-                            showToast(res.error || 'Gagal upload gambar.', 'error');
-                          }
-                          e.target.value = '';
-                        }}
-                      />
+
+                  setCreatingProd(true);
+                  const careList = prodCare
+                    .split('\n')
+                    .map((line) => line.trim())
+                    .filter(Boolean);
+
+                  const res = await adminCreateProduct({
+                    name: prodName,
+                    sku: prodSku,
+                    category: prodCategory,
+                    department: prodDept,
+                    subCategory: prodSubCategory,
+                    price: Number(prodPrice) || 0,
+                    material: prodMaterial,
+                    fitType: prodFitType,
+                    isBestSeller: prodBestSeller,
+                    colorName: prodColorName,
+                    colorHex: prodColorHex,
+                    shortSpec: prodSpec,
+                    modelInfo: prodModelInfo,
+                    description: prodDescription,
+                    productDetails: prodDetails,
+                    careInstructions: careList.length > 0 ? careList : undefined,
+                    images: prodImages,
+                    sizes: activeVariants,
+                  });
+                  setCreatingProd(false);
+                  if (res.ok) {
+                    showToast('Produk baru berhasil disimpan ke database!', 'success');
+                    resetCreateForm();
+                    await loadAdminData();
+                    await refreshCatalog();
+                  } else {
+                    showToast(res.error || 'Gagal menambah produk.', 'error');
+                  }
+                }}
+                className="border border-hairline bg-surface-alt p-5 sm:p-6 space-y-5"
+              >
+                <div className="flex items-center justify-between border-b border-hairline pb-3">
+                  <h3 className="text-[12px] font-semibold uppercase tracking-widest text-ink">
+                    + Tambah Produk Baru
+                  </h3>
+                  <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-ink cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={prodBestSeller}
+                      onChange={(e) => setProdBestSeller(e.target.checked)}
+                      className="accent-ink w-4 h-4"
+                    />
+                    <span>Best Seller (Opsional)</span>
+                  </label>
+                </div>
+
+                {/* Row 1: Nama, SKU, Harga, Kategori */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Nama Produk *
                     </label>
                     <input
                       type="text"
-                      placeholder="Atau tempel URL Foto (https://...)"
-                      value={prodImage}
-                      onChange={(e) => setProdImage(e.target.value)}
-                      className="flex-1 h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                      required
+                      placeholder="Contoh: Boxy Heavyweight Jacket"
+                      value={prodName}
+                      onChange={(e) => setProdName(e.target.value)}
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
                     />
                   </div>
-                  {uploadInfo && (
-                    <p className="text-[11px] text-emerald-700 font-medium">{uploadInfo}</p>
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      SKU *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: US-JKT-001"
+                      value={prodSku}
+                      onChange={(e) => setProdSku(e.target.value)}
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Harga (IDR) *
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      placeholder="249000"
+                      value={prodPrice}
+                      onChange={(e) => setProdPrice(e.target.value)}
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Kategori *
+                    </label>
+                    <select
+                      value={prodCategory}
+                      onChange={(e) => setProdCategory(e.target.value as 'pria' | 'wanita' | 'unisex')}
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    >
+                      <option value="pria">Pria</option>
+                      <option value="wanita">Wanita</option>
+                      <option value="unisex">Unisex</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Row 2: Departemen, Sub Kategori, Bahan Utama, Jenis Ukuran */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Departemen *
+                    </label>
+                    <select
+                      value={prodDept}
+                      onChange={(e) =>
+                        setProdDept(
+                          e.target.value as
+                            | 'Outerwear'
+                            | 'T-Shirts & Tops'
+                            | 'Pants & Trousers'
+                            | 'Blazers & Tailoring'
+                        )
+                      }
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    >
+                      <option value="Outerwear">Outerwear</option>
+                      <option value="T-Shirts & Tops">T-Shirts &amp; Tops</option>
+                      <option value="Pants & Trousers">Pants &amp; Trousers</option>
+                      <option value="Blazers & Tailoring">Blazers &amp; Tailoring</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Sub Kategori / Jenis Setelan *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Setelan Workwear / Blazer Set"
+                      value={prodSubCategory}
+                      onChange={(e) => setProdSubCategory(e.target.value)}
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Bahan Utama Setelan *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: 100% Cotton Twill 290 GSM"
+                      value={prodMaterial}
+                      onChange={(e) => setProdMaterial(e.target.value)}
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Jenis Ukuran (Fit) *
+                    </label>
+                    <select
+                      value={prodFitType}
+                      onChange={(e) => setProdFitType(e.target.value as SilhouetteFit)}
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    >
+                      <option value="Reguler">Reguler</option>
+                      <option value="Slim Fit">Slim Fit</option>
+                      <option value="Fit">Fit</option>
+                      <option value="Oversize">Oversize</option>
+                      <option value="Boxy Fit">Boxy Fit</option>
+                      <option value="Relaxed Wide">Relaxed Wide</option>
+                      <option value="Cropped Hem">Cropped Hem</option>
+                      <option value="Tailored Relaxed">Tailored Relaxed</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Row 3: Nama Warna, Subtitle Hashtag, Info Model */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Nama Warna *
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="color"
+                        value={prodColorHex}
+                        onChange={(e) => setProdColorHex(e.target.value)}
+                        className="w-10 h-10 p-1 bg-canvas border border-hairline cursor-pointer shrink-0"
+                        title="Pilih Kode Warna"
+                      />
+                      <input
+                        type="text"
+                        required
+                        placeholder="Contoh: Onyx Black"
+                        value={prodColorName}
+                        onChange={(e) => setProdColorName(e.target.value)}
+                        className="flex-1 h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Subtitle Singkat / Hashtag *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: #OversizeFit #UrbanClean"
+                      value={prodSpec}
+                      onChange={(e) => setProdSpec(e.target.value)}
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Info Model
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: Tinggi model 175 cm, BB 65 kg memakai size L"
+                      value={prodModelInfo}
+                      onChange={(e) => setProdModelInfo(e.target.value)}
+                      className="w-full h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    />
+                  </div>
+                </div>
+
+                {/* Row 4: Upload Foto Maks 5 (Auto Compress WebP Max 5MB) */}
+                <div className="border border-hairline bg-canvas p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-semibold uppercase tracking-widest text-ink block">
+                        Foto Produk ({prodImages.length}/5) · Auto Compress WebP (Max 5 MB)
+                      </span>
+                      {uploadInfo && (
+                        <p className="text-[11px] text-emerald-700 font-medium mt-0.5">{uploadInfo}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label
+                        className={`h-9 px-3.5 bg-ink text-canvas text-[11px] font-semibold uppercase tracking-wider inline-flex items-center cursor-pointer ${
+                          prodImages.length >= 5 || uploadingImage ? 'opacity-50 pointer-events-none' : 'hover:bg-neutral-800'
+                        }`}
+                      >
+                        <span>
+                          {uploadingImage ? 'Mengompres WebP...' : '+ Upload Foto (Max 5)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          disabled={uploadingImage || prodImages.length >= 5}
+                          className="hidden"
+                          onChange={async (e) => {
+                            const files = Array.from(e.target.files ?? []).slice(
+                              0,
+                              5 - prodImages.length
+                            );
+                            if (files.length === 0) return;
+                            setUploadingImage(true);
+                            setUploadInfo(null);
+                            for (const file of files) {
+                              const res = await uploadProductImageToSupabase(file);
+                              if (res.ok && res.url) {
+                                setProdImages((prev) => [...prev, res.url!].slice(0, 5));
+                                const origKb = Math.round((res.originalSize ?? 0) / 1024);
+                                const compKb = Math.round((res.compressedSize ?? 0) / 1024);
+                                setUploadInfo(`Terakhir dikompres ke WebP (${origKb} KB → ${compKb} KB)`);
+                              } else {
+                                showToast(res.error || 'Gagal upload gambar.', 'error');
+                              }
+                            }
+                            setUploadingImage(false);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          placeholder="Atau URL foto..."
+                          value={prodImageUrlInput}
+                          onChange={(e) => setProdImageUrlInput(e.target.value)}
+                          className="h-9 px-2.5 bg-surface-alt border border-hairline text-[12px] text-ink w-40"
+                        />
+                        <button
+                          type="button"
+                          disabled={!prodImageUrlInput.trim() || prodImages.length >= 5}
+                          onClick={() => {
+                            if (!prodImageUrlInput.trim()) return;
+                            setProdImages((prev) => [...prev, prodImageUrlInput.trim()].slice(0, 5));
+                            setProdImageUrlInput('');
+                          }}
+                          className="h-9 px-2.5 border border-hairline text-[11px] font-semibold uppercase hover:border-ink disabled:opacity-40 cursor-pointer"
+                        >
+                          Tambah
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {prodImages.length > 0 && (
+                    <div className="flex flex-wrap gap-3">
+                      {prodImages.map((url, idx) => (
+                        <div key={`${url}-${idx}`} className="relative w-20 h-24 border border-hairline bg-studio-gray">
+                          <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProdImages((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="absolute -top-2 -right-2 w-5 h-5 bg-ink text-canvas text-[10px] font-bold flex items-center justify-center cursor-pointer"
+                            title="Hapus foto"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
-                <input
-                  type="text"
-                  placeholder="Spesifikasi Singkat"
-                  value={prodSpec}
-                  onChange={(e) => setProdSpec(e.target.value)}
-                  className="h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
-                />
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder="Stok M"
-                    value={prodStockM}
-                    onChange={(e) => setProdStockM(e.target.value)}
-                    className="w-1/2 h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder="Stok L"
-                    value={prodStockL}
-                    onChange={(e) => setProdStockL(e.target.value)}
-                    className="w-1/2 h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
-                  />
+
+                {/* Row 5: Pilihan Ukuran XS - 2XL & Stok Awal */}
+                <div className="border border-hairline bg-canvas p-4 space-y-3">
+                  <span className="text-[11px] font-semibold uppercase tracking-widest text-ink block">
+                    Pilihan Ukuran (XS – 2XL) &amp; Stok Awal *
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    {SIZE_PRESETS.map((preset) => {
+                      const state = sizeStocks[preset.size] || { enabled: false, stock: 0 };
+                      return (
+                        <div
+                          key={preset.size}
+                          className={`p-2.5 border space-y-2 ${
+                            state.enabled ? 'border-ink bg-surface-alt' : 'border-hairline bg-canvas opacity-70'
+                          }`}
+                        >
+                          <label className="flex items-center gap-2 text-[12px] font-semibold text-ink cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={state.enabled}
+                              onChange={(e) =>
+                                setSizeStocks((prev) => ({
+                                  ...prev,
+                                  [preset.size]: { ...state, enabled: e.target.checked },
+                                }))
+                              }
+                              className="accent-ink"
+                            />
+                            <span>{preset.size}</span>
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            disabled={!state.enabled}
+                            value={state.stock}
+                            onChange={(e) =>
+                              setSizeStocks((prev) => ({
+                                ...prev,
+                                [preset.size]: {
+                                  ...state,
+                                  stock: Math.max(0, Number(e.target.value)),
+                                },
+                              }))
+                            }
+                            placeholder="Stok"
+                            className="w-full h-8 px-2 bg-canvas border border-hairline text-[12px] text-center tabular-nums disabled:opacity-50"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-              <button
-                type="submit"
-                disabled={creatingProd}
-                className="px-6 py-2.5 bg-ink text-canvas text-[11px] font-semibold uppercase tracking-widest hover:bg-neutral-800 disabled:bg-neutral-400 cursor-pointer"
-              >
-                {creatingProd ? 'Menyimpan...' : 'Simpan Produk ke Supabase'}
-              </button>
-            </form>
+
+                {/* Row 6: Deskripsi Rinci, Detail Produk, Cara Merawat (Opsional) */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Deskripsi Produk Rinci *
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      placeholder="Jelaskan siluet, kenyamanan, dan kegunaan setelan secara rinci..."
+                      value={prodDescription}
+                      onChange={(e) => setProdDescription(e.target.value)}
+                      className="w-full p-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Detail Produk
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="Contoh: Jahitan double-stitch, kancing YKK, 2 saku depan..."
+                      value={prodDetails}
+                      onChange={(e) => setProdDetails(e.target.value)}
+                      className="w-full p-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
+                      Cara Merawat Setelan (Opsional, 1 per baris)
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder={'Cuci air dingin mode lembut\nJangan gunakan pemutih\nSetrika suhu sedang'}
+                      value={prodCare}
+                      onChange={(e) => setProdCare(e.target.value)}
+                      className="w-full p-3 bg-canvas border border-hairline text-[13px] text-ink"
+                    />
+                  </div>
+                </div>
+
+                {/* Action Buttons: Simpan & Batal */}
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    type="submit"
+                    disabled={creatingProd}
+                    className="px-6 py-2.5 bg-ink text-canvas text-[11px] font-semibold uppercase tracking-widest hover:bg-neutral-800 disabled:bg-neutral-400 cursor-pointer"
+                  >
+                    {creatingProd ? 'Menyimpan...' : 'Simpan Produk ke Database'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetCreateForm();
+                      setShowCreateForm(false);
+                    }}
+                    className="px-6 py-2.5 border border-hairline bg-canvas text-ink text-[11px] font-semibold uppercase tracking-widest hover:border-ink cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </form>
+            )}
 
             {adminProducts.length === 0 ? (
               <div className="border border-hairline bg-surface-alt p-10 text-center text-[13px] text-muted-slate">

@@ -52,6 +52,11 @@ interface DbProductRow {
   home_featured: boolean;
   home_span: Product['homeSpan'] | null;
   is_sold_out: boolean;
+  is_best_seller?: boolean;
+  sku?: string | null;
+  sub_category?: string | null;
+  model_info?: string | null;
+  product_details?: string | null;
   is_active: boolean;
   sort_order: number;
   product_variants?: DbProductVariantRow[];
@@ -97,6 +102,11 @@ function mapDbProduct(row: DbProductRow): Product {
     homeFeatured: row.home_featured,
     homeSpan: row.home_span ?? undefined,
     isSoldOut: row.is_sold_out,
+    isBestSeller: row.is_best_seller ?? false,
+    sku: row.sku ?? undefined,
+    subCategory: row.sub_category ?? undefined,
+    modelInfo: row.model_info ?? undefined,
+    productDetails: row.product_details ?? undefined,
     isActive: row.is_active,
   };
 }
@@ -635,14 +645,20 @@ export async function adminCreatePromoCode(promo: {
 
 export async function adminCreateProduct(input: {
   name: string;
+  sku?: string;
   category: 'pria' | 'wanita' | 'unisex';
   department: 'Outerwear' | 'T-Shirts & Tops' | 'Pants & Trousers' | 'Blazers & Tailoring';
+  subCategory?: string;
   price: number;
   shortSpec: string;
   description: string;
   material: string;
-  fitType: 'Boxy Fit' | 'Relaxed Wide' | 'Cropped Hem' | 'Tailored Relaxed';
-  imageUrl: string;
+  productDetails?: string;
+  modelInfo?: string;
+  careInstructions?: string[];
+  fitType: Product['fitType'];
+  isBestSeller?: boolean;
+  images: string[];
   colorName: string;
   colorHex: string;
   sizes: Array<{ size: string; stock: number; chestOrWaistCm: number; lengthCm: number; shoulderOrOpeningCm: number }>;
@@ -654,24 +670,35 @@ export async function adminCreateProduct(input: {
     .replace(/\s+/g, '-');
   const slug = `${slugBase}-${Date.now().toString(36).slice(-4)}`;
   const isPants = input.department === 'Pants & Trousers';
+  const cleanSku = input.sku?.trim().toUpperCase() || `US-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+  const cleanImages = input.images.map((u) => u.trim()).filter(Boolean).slice(0, 5);
+  const cleanCare =
+    input.careInstructions && input.careInstructions.length > 0
+      ? input.careInstructions
+      : ['Cuci air dingin mode lembut', 'Jemur di tempat teduh'];
 
   const { data: prod, error: prodError } = await supabase
     .from('products')
     .insert({
       slug,
+      sku: cleanSku,
       name: input.name.trim(),
       category: input.category,
       department: input.department,
+      sub_category: input.subCategory?.trim() || input.department,
       look_number: `LOOK N° ${Math.floor(10 + Math.random() * 89)}`,
       price: Math.max(0, Math.floor(input.price)),
-      badge: 'NEW DROP',
+      badge: input.isBestSeller ? 'EXCLUSIVE' : 'NEW DROP',
+      is_best_seller: Boolean(input.isBestSeller),
       short_spec: input.shortSpec.trim() || input.name.trim(),
       description: input.description.trim() || input.shortSpec.trim() || input.name.trim(),
       material: input.material.trim() || '100% Cotton',
-      care_instructions: ['Cuci air dingin mode lembut', 'Jemur di tempat teduh'],
+      product_details: input.productDetails?.trim() || null,
+      model_info: input.modelInfo?.trim() || null,
+      care_instructions: cleanCare,
       fit_type: input.fitType,
       colors: [{ name: input.colorName.trim() || 'Onyx Black', hex: input.colorHex || '#111111' }],
-      images: input.imageUrl.trim() ? [input.imageUrl.trim()] : [],
+      images: cleanImages,
       home_featured: true,
       home_span: 'col-4',
       is_active: true,
@@ -685,6 +712,7 @@ export async function adminCreateProduct(input: {
 
   const variantsPayload = input.sizes.map((s, idx) => ({
     product_id: prod.id,
+    sku: `${cleanSku}-${s.size}`,
     size: s.size,
     stock: Math.max(0, Math.floor(s.stock)),
     chest_or_waist_cm: s.chestOrWaistCm,

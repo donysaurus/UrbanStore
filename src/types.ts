@@ -8,7 +8,15 @@ export type DepartmentCategory =
   | 'Pants & Trousers'
   | 'Blazers & Tailoring';
 
-export type SilhouetteFit = 'Boxy Fit' | 'Relaxed Wide' | 'Cropped Hem' | 'Tailored Relaxed';
+export type SilhouetteFit =
+  | 'Boxy Fit'
+  | 'Relaxed Wide'
+  | 'Cropped Hem'
+  | 'Tailored Relaxed'
+  | 'Reguler'
+  | 'Slim Fit'
+  | 'Fit'
+  | 'Oversize';
 
 export interface ProductColor {
   name: string;
@@ -51,6 +59,11 @@ export interface Product {
   homeFeatured?: boolean;
   homeSpan?: 'spotlight-5' | 'spotlight-7' | 'col-4';
   isSoldOut?: boolean;
+  isBestSeller?: boolean;
+  sku?: string;
+  subCategory?: string;
+  modelInfo?: string;
+  productDetails?: string;
   isActive?: boolean;
 }
 

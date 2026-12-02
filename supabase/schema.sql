@@ -39,9 +39,18 @@ DO $$ BEGIN
     'Boxy Fit',
     'Relaxed Wide',
     'Cropped Hem',
-    'Tailored Relaxed'
+    'Tailored Relaxed',
+    'Reguler',
+    'Slim Fit',
+    'Fit',
+    'Oversize'
   );
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+ALTER TYPE public.silhouette_fit ADD VALUE IF NOT EXISTS 'Reguler';
+ALTER TYPE public.silhouette_fit ADD VALUE IF NOT EXISTS 'Slim Fit';
+ALTER TYPE public.silhouette_fit ADD VALUE IF NOT EXISTS 'Fit';
+ALTER TYPE public.silhouette_fit ADD VALUE IF NOT EXISTS 'Oversize';
 
 DO $$ BEGIN
   CREATE TYPE public.order_status AS ENUM (
@@ -106,11 +115,23 @@ CREATE TABLE IF NOT EXISTS public.products (
   home_featured boolean NOT NULL DEFAULT false,
   home_span text CHECK (home_span IS NULL OR home_span IN ('spotlight-5', 'spotlight-7', 'col-4')),
   is_sold_out boolean NOT NULL DEFAULT false,
+  is_best_seller boolean NOT NULL DEFAULT false,
+  sku text,
+  sub_category text,
+  model_info text,
+  product_details text,
   is_active boolean NOT NULL DEFAULT true,
   sort_order integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Safe migration for extended product detail columns
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS is_best_seller boolean NOT NULL DEFAULT false;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS sku text;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS sub_category text;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS model_info text;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS product_details text;
 
 -- 4.3 Product Variants (Size & Flat CM Measurements + Stock)
 CREATE TABLE IF NOT EXISTS public.product_variants (
