@@ -6,7 +6,12 @@ export interface AiChatMessage {
   text: string;
 }
 
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-3.0-flash'];
+const GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-3.8-flash',
+];
 
 function getGeminiApiKey(): string {
   return (
@@ -124,7 +129,10 @@ export async function askUrbanStoreAi(params: {
 
       if (!response.ok) {
         lastError = data?.error?.message || `HTTP ${response.status}`;
-        if (response.status === 404 || response.status === 400) continue; // Try fallback Gemini 3 model
+        // Fail over to next available model on deprecation/not-found or temporary high demand/rate limit
+        if ([400, 404, 429, 500, 503].includes(response.status)) {
+          continue;
+        }
         return { ok: false, error: lastError };
       }
 
