@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 import { Toast } from '../components/Toast';
 
 export const AuthLayout: React.FC = () => {
@@ -9,9 +10,10 @@ export const AuthLayout: React.FC = () => {
       <header className="h-16 border-b border-hairline bg-canvas px-4 lg:px-12 flex items-center justify-between">
         <Link
           to="/"
-          className="font-editorial text-2xl uppercase tracking-wider text-ink"
+          className="inline-flex items-center gap-2.5 font-editorial text-2xl uppercase tracking-wider text-ink"
         >
-          URBANSTORE.
+          <BrandLogo size={28} />
+          <span>URBANSTORE.</span>
         </Link>
         <Link
           to="/catalog"

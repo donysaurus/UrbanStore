@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Sharp Editorial Square Monogram Frame -->
+  <rect width="120" height="120" fill="#111111"/>
+  <rect x="6" y="6" width="108" height="108" stroke="#FAF7F2" stroke-opacity="0.22" stroke-width="1.5"/>
+  <!-- Architectural Lettermark "U" -->
+  <path d="M27 33V67C27 79.1503 36.402 88 49 88C61.598 88 71 79.1503 71 67V33H60.5V66.5C60.5 73.4036 55.5751 78.2 49 78.2C42.4249 78.2 37.5 73.4036 37.5 66.5V33H27Z" fill="#FAF7F2"/>
+  <!-- Overlapping Minimalist "S" Accent -->
+  <path d="M93.5 44.5C93.5 37.5 87.6 32.5 79.2 32.5C71.1 32.5 65.4 37.2 65.4 43.8C65.4 50.6 70.6 53.7 78.3 55.6L81.8 56.5C86.1 57.6 88.2 59.3 88.2 62.1C88.2 65.4 84.9 67.6 80 67.6C74.5 67.6 71.1 65 70.4 61.1H60.3C61.1 70.4 68.5 76.2 79.8 76.2C90.6 76.2 98.2 70.2 98.2 61.4C98.2 54.4 93.4 50.6 84.7 48.5L81.1 47.6C76.9 46.6 75.1 45.2 75.1 42.9C75.1 40.3 77.6 38.6 81 38.6C84.7 38.6 87 40.5 87.5 44.5H93.5Z" fill="#FAF7F2"/>
+  <!-- Terracotta Editorial Dot Accent -->
+  <rect x="85" y="81" width="9" height="9" fill="#C84B31"/>
+</svg>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ArrowLeft, BarChart3, LayoutDashboard, LogOut, Package, ShoppingBag, Sparkles, Tag } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 import { Toast } from '../components/Toast';
 import { useAuth } from '../context/useAuth';
 
@@ -28,8 +29,11 @@ export const AdminLayout: React.FC = () => {
       <aside className="w-full lg:w-64 border-b lg:border-b-0 lg:border-r border-hairline bg-surface-alt shrink-0 flex flex-col justify-between">
         <div>
           <div className="h-16 px-5 border-b border-hairline flex items-center justify-between">
-            <Link to="/admin/overview" className="font-editorial text-xl uppercase tracking-wider text-ink">
-              URBANSTORE <span className="text-terracotta text-[11px] font-sans font-semibold">ADMIN</span>
+            <Link to="/admin/overview" className="inline-flex items-center gap-2 font-editorial text-xl uppercase tracking-wider text-ink">
+              <BrandLogo size={24} />
+              <span>
+                URBANSTORE <span className="text-terracotta text-[11px] font-sans font-semibold">ADMIN</span>
+              </span>
             </Link>
           </div>
 

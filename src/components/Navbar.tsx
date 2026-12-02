@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Heart, Menu, Search, Shield, ShoppingBag, User, X } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useStore } from '../context/StoreContext';
+import { BrandLogo } from './BrandLogo';
 
 export const Navbar: React.FC = () => {
   const {
@@ -58,9 +59,10 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate({ page: 'home' })}
-              className="font-editorial text-2xl uppercase tracking-wider text-ink whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2.5 font-editorial text-2xl uppercase tracking-wider text-ink whitespace-nowrap shrink-0 cursor-pointer"
             >
-              URBANSTORE.
+              <BrandLogo size={28} />
+              <span>URBANSTORE.</span>
             </button>
           </div>
 
