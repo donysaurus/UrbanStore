@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Send, Sparkles, X } from 'lucide-react';
+import { MessageSquare, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useAuth } from '../context/useAuth';
 import { AiChatMessage, askUrbanStoreAi } from '../services/aiAssistantService';
@@ -14,6 +14,32 @@ interface QuotaState {
 
 function getQuotaStorageKey(userId?: string | null): string {
   return `urbanstore_ai_quota_${userId || 'guest'}`;
+}
+
+function getHistoryStorageKey(userId?: string | null): string {
+  return `urbanstore_ai_history_${userId || 'guest'}`;
+}
+
+function readChatHistory(storageKey: string, fallback: AiChatMessage[]): AiChatMessage[] {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed;
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveChatHistory(storageKey: string, messages: AiChatMessage[]): void {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(messages));
+  } catch {
+    // ignore storage quota errors
+  }
 }
 
 function readQuota(storageKey: string): QuotaState {
@@ -61,9 +87,12 @@ export const AiStylistWidget: React.FC = () => {
   const { user } = useAuth();
   const { products } = useStore();
   const storageKey = getQuotaStorageKey(user?.id);
+  const historyKey = getHistoryStorageKey(user?.id);
 
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<AiChatMessage[]>([INITIAL_GREETING]);
+  const [messages, setMessages] = useState<AiChatMessage[]>(() =>
+    readChatHistory(historyKey, [INITIAL_GREETING])
+  );
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -74,7 +103,19 @@ export const AiStylistWidget: React.FC = () => {
 
   useEffect(() => {
     setQuota(readQuota(storageKey));
-  }, [storageKey]);
+    setMessages(readChatHistory(historyKey, [INITIAL_GREETING]));
+  }, [historyKey, storageKey]);
+
+  useEffect(() => {
+    saveChatHistory(historyKey, messages);
+  }, [historyKey, messages]);
+
+  const handleClearChat = () => {
+    const resetMessages = [INITIAL_GREETING];
+    setMessages(resetMessages);
+    setErrorMsg(null);
+    saveChatHistory(historyKey, resetMessages);
+  };
 
   useEffect(() => {
     if (!isOpen || !quota.firstChatAt) return;
@@ -187,14 +228,28 @@ export const AiStylistWidget: React.FC = () => {
                 {resetCountdownText ? `Reset ${resetCountdownText}` : 'Reset 24 jam sejak chat ke-1'}
               </p>
             </div>
-            <button
-              type="button"
-              aria-label="Tutup Chat AI"
-              onClick={() => setIsOpen(false)}
-              className="p-1 text-neutral-300 hover:text-canvas cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              {messages.length > 1 && (
+                <button
+                  type="button"
+                  title="Hapus Riwayat Chat"
+                  aria-label="Hapus Riwayat Chat"
+                  onClick={handleClearChat}
+                  className="p-1.5 text-neutral-300 hover:text-terracotta cursor-pointer inline-flex items-center gap-1 text-[10px] uppercase tracking-wider"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus</span>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Tutup Chat AI"
+                onClick={() => setIsOpen(false)}
+                className="p-1 text-neutral-300 hover:text-canvas cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* Messages */}
