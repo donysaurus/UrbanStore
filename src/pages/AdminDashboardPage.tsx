@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, Database, Package, RefreshCw, ShieldAlert, Sparkles, Tag } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useStore } from '../context/StoreContext';
+import { generateProductDescriptionAi } from '../services/aiAssistantService';
 import {
   adminConfirmOrderPayment,
   adminCreateProduct,
@@ -125,6 +126,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
   const [sizeStocks, setSizeStocks] =
     useState<Record<string, { enabled: boolean; stock: number }>>(INITIAL_SIZE_STOCKS);
   const [creatingProd, setCreatingProd] = useState(false);
+  const [generatingCreateDesc, setGeneratingCreateDesc] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadInfo, setUploadInfo] = useState<string | null>(null);
 
@@ -175,6 +177,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
   const [editSizeStocks, setEditSizeStocks] =
     useState<Record<string, { enabled: boolean; stock: number }>>(INITIAL_SIZE_STOCKS);
   const [savingEditProd, setSavingEditProd] = useState(false);
+  const [generatingEditDesc, setGeneratingEditDesc] = useState(false);
 
   const loadAdminData = useCallback(async () => {
     if (!isAdmin) return;
@@ -1079,9 +1082,50 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
                 {/* Row 6: Deskripsi Rinci, Detail Produk, Cara Merawat (Opsional) */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                   <div>
-                    <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate block mb-1">
-                      Deskripsi Produk Rinci *
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate">
+                        Deskripsi Produk Rinci *
+                      </label>
+                      <button
+                        type="button"
+                        disabled={generatingCreateDesc}
+                        onClick={async () => {
+                          if (!prodName.trim()) {
+                            showToast('Isi Nama Produk dulu sebelum generate deskripsi AI.', 'error');
+                            return;
+                          }
+                          setGeneratingCreateDesc(true);
+                          const activeSizes = SIZE_PRESETS.filter(
+                            (p) => sizeStocks[p.size]?.enabled
+                          ).map((p) => p.size);
+                          const res = await generateProductDescriptionAi({
+                            name: prodName,
+                            price: Number(prodPrice) || undefined,
+                            category: prodCategory,
+                            department: prodDept,
+                            subCategory: prodSubCategory,
+                            material: prodMaterial,
+                            fitType: prodFitType,
+                            colorName: prodColorName,
+                            shortSpec: prodSpec,
+                            productDetails: prodDetails,
+                            modelInfo: prodModelInfo,
+                            sizes: activeSizes,
+                          });
+                          setGeneratingCreateDesc(false);
+                          if (res.ok) {
+                            setProdDescription(res.description);
+                            showToast('Deskripsi produk berhasil dibuat oleh AI!', 'success');
+                          } else {
+                            showToast(res.error, 'error');
+                          }
+                        }}
+                        className="px-2 py-0.5 bg-ink text-canvas text-[10px] font-semibold uppercase tracking-wider inline-flex items-center gap-1 hover:bg-neutral-800 disabled:bg-neutral-400 cursor-pointer"
+                      >
+                        <Sparkles className="w-3 h-3 text-terracotta" />
+                        <span>{generatingCreateDesc ? 'Generating...' : 'Generate AI'}</span>
+                      </button>
+                    </div>
                     <textarea
                       required
                       rows={3}
@@ -1457,13 +1501,59 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
                         </div>
 
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-                          <textarea
-                            rows={2}
-                            value={editProdDescription}
-                            onChange={(e) => setEditProdDescription(e.target.value)}
-                            placeholder="Deskripsi Rinci"
-                            className="w-full p-2.5 bg-canvas border border-hairline text-[12px]"
-                          />
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-slate">
+                                Deskripsi Rinci
+                              </span>
+                              <button
+                                type="button"
+                                disabled={generatingEditDesc}
+                                onClick={async () => {
+                                  if (!editProdName.trim()) {
+                                    showToast('Isi Nama Produk dulu sebelum generate deskripsi AI.', 'error');
+                                    return;
+                                  }
+                                  setGeneratingEditDesc(true);
+                                  const activeSizes = SIZE_PRESETS.filter(
+                                    (p) => editSizeStocks[p.size]?.enabled
+                                  ).map((p) => p.size);
+                                  const res = await generateProductDescriptionAi({
+                                    name: editProdName,
+                                    price: Number(editProdPrice) || undefined,
+                                    category: editProdCategory,
+                                    department: editProdDept,
+                                    subCategory: editProdSubCategory,
+                                    material: editProdMaterial,
+                                    fitType: editProdFitType,
+                                    colorName: editProdColorName,
+                                    shortSpec: editProdSpec,
+                                    productDetails: editProdDetails,
+                                    modelInfo: editProdModelInfo,
+                                    sizes: activeSizes,
+                                  });
+                                  setGeneratingEditDesc(false);
+                                  if (res.ok) {
+                                    setEditProdDescription(res.description);
+                                    showToast('Deskripsi produk berhasil dibuat oleh AI!', 'success');
+                                  } else {
+                                    showToast(res.error, 'error');
+                                  }
+                                }}
+                                className="px-2 py-0.5 bg-ink text-canvas text-[10px] font-semibold uppercase tracking-wider inline-flex items-center gap-1 hover:bg-neutral-800 disabled:bg-neutral-400 cursor-pointer"
+                              >
+                                <Sparkles className="w-3 h-3 text-terracotta" />
+                                <span>{generatingEditDesc ? 'Generating...' : 'Generate AI'}</span>
+                              </button>
+                            </div>
+                            <textarea
+                              rows={2}
+                              value={editProdDescription}
+                              onChange={(e) => setEditProdDescription(e.target.value)}
+                              placeholder="Deskripsi Rinci"
+                              className="w-full p-2.5 bg-canvas border border-hairline text-[12px]"
+                            />
+                          </div>
                           <textarea
                             rows={2}
                             value={editProdDetails}

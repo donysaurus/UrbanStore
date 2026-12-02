@@ -153,3 +153,101 @@ export async function askUrbanStoreAi(params: {
 
   return { ok: false, error: lastError };
 }
+
+export async function generateProductDescriptionAi(input: {
+  name: string;
+  price?: number;
+  category?: string;
+  department?: string;
+  subCategory?: string;
+  material?: string;
+  fitType?: string;
+  colorName?: string;
+  shortSpec?: string;
+  productDetails?: string;
+  modelInfo?: string;
+  sizes?: string[];
+}): Promise<{ ok: true; description: string } | { ok: false; error: string }> {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    return {
+      ok: false,
+      error: 'GEMINI_API_KEY belum terkonfigurasi di .env atau environment server.',
+    };
+  }
+
+  const facts = [
+    `Nama Produk: ${input.name.trim()}`,
+    input.price ? `Harga: ${formatIDR(input.price)}` : null,
+    input.category ? `Kategori: ${input.category}` : null,
+    input.department ? `Departemen: ${input.department}` : null,
+    input.subCategory ? `Sub Kategori / Jenis Setelan: ${input.subCategory}` : null,
+    input.material ? `Bahan Utama: ${input.material}` : null,
+    input.fitType ? `Jenis Ukuran / Fit: ${input.fitType}` : null,
+    input.colorName ? `Warna: ${input.colorName}` : null,
+    input.sizes && input.sizes.length > 0 ? `Ukuran Tersedia: ${input.sizes.join(', ')}` : null,
+    input.shortSpec ? `Highlight / Hashtag: ${input.shortSpec}` : null,
+    input.productDetails ? `Detail Produk: ${input.productDetails}` : null,
+    input.modelInfo ? `Info Model: ${input.modelInfo}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const prompt = `Buatkan deskripsi produk e-commerce fashion UrbanStore yang menarik, persuasif, jelas, dan membuat calon pembeli tertarik membeli berdasarkan data berikut saja:
+
+${facts}
+
+ATURAN WAJIB:
+1. DILARANG mengarang atau menambahkan klaim bahan, fitur, atau spesifikasi yang tidak tertulis pada data di atas.
+2. Tulis dalam Bahasa Indonesia yang modern, rapi, dan meyakinkan.
+3. MAKSIMAL 3 paragraf singkat saja, jangan terlalu panjang.
+4. Dilarang memakai tanda bintang (* atau **), tanda pagar (#), atau markdown apa pun.`;
+
+  const payload = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.5,
+      maxOutputTokens: 600,
+    },
+  };
+
+  let lastError = 'Gagal menghasilkan deskripsi AI.';
+
+  for (const model of GEMINI_MODELS) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        lastError = data?.error?.message || `HTTP ${response.status}`;
+        if ([400, 404, 429, 500, 503].includes(response.status)) {
+          continue;
+        }
+        return { ok: false, error: lastError };
+      }
+
+      const rawText: string =
+        data?.candidates?.[0]?.content?.parts
+          ?.map((part: { text?: string }) => part.text || '')
+          .join('') || '';
+
+      if (!rawText.trim()) {
+        return { ok: false, error: 'AI tidak mengembalikan deskripsi.' };
+      }
+
+      return { ok: true, description: sanitizeAiText(rawText) };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : 'Koneksi ke layanan AI gagal.';
+    }
+  }
+
+  return { ok: false, error: lastError };
+}
