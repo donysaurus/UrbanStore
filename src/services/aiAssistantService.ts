@@ -6,7 +6,7 @@ export interface AiChatMessage {
   text: string;
 }
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-3.0-flash'];
 
 function getGeminiApiKey(): string {
   return (
@@ -103,7 +103,7 @@ export async function askUrbanStoreAi(params: {
     contents,
     generationConfig: {
       temperature: 0.4,
-      maxOutputTokens: 500,
+      maxOutputTokens: 1024,
     },
   };
 
@@ -124,7 +124,7 @@ export async function askUrbanStoreAi(params: {
 
       if (!response.ok) {
         lastError = data?.error?.message || `HTTP ${response.status}`;
-        if (response.status === 404) continue; // Try fallback free model
+        if (response.status === 404 || response.status === 400) continue; // Try fallback Gemini 3 model
         return { ok: false, error: lastError };
       }
 
