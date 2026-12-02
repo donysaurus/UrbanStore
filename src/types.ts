@@ -163,6 +163,15 @@ export interface ProductEditLog {
   createdAt: string;
 }
 
+export interface AiReportInsight {
+  id: string;
+  periodId: string;
+  periodLabel: string;
+  insightText: string;
+  authorName: string;
+  createdAt: string;
+}
+
 export interface PromoCodeRecord {
   code: string;
   discountType: 'percentage' | 'fixed';

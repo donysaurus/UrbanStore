@@ -297,7 +297,7 @@ export async function generateBusinessInsightAi(summary: {
       ? summary.topCities.map((c) => `${c.city} (${c.count} order)`).join(', ')
       : 'Belum ada data kota';
 
-  const prompt = `Kamu adalah Business Analyst e-commerce fashion UrbanStore. Analisa data laporan penjualan periode "${summary.periodLabel}" berikut dan berikan 4 poin rekomendasi aksi yang konkret, jujur sesuai angka, dan mudah dieksekusi oleh pemilik toko:
+  const prompt = `Kamu adalah Senior Business Strategist & Analyst e-commerce fashion UrbanStore. Analisa data laporan penjualan periode "${summary.periodLabel}" berikut secara objektif:
 
 - Total Omzet Valid: ${formatIDR(summary.totalRevenue)} (Lunas: ${formatIDR(summary.paidRevenue)}, Menunggu Bayar: ${formatIDR(summary.pendingRevenue)})
 - Total Pesanan: ${summary.totalOrders} (Selesai: ${summary.completedOrders}, Dibatalkan: ${summary.cancelledOrders})
@@ -307,16 +307,20 @@ export async function generateBusinessInsightAi(summary: {
 - Produk Terlaris: ${topProdText}
 - Kota Teratas: ${topCityText}
 
+Susun hasil analisa dalam 2 bagian yang ringkas, jelas, dan langsung bisa dieksekusi:
+Bagian 1 - Kondisi Toko Saat Ini (2 poin singkat evaluasi performa, kesehatan pembayaran, dan stok).
+Bagian 2 - Strategi Penjualan Ke Depan & Yang Harus Ditingkatkan (3 poin konkret strategi promosi/bundling, cara menaikkan AOV & konversi, serta prioritas restock/ekspansi kota).
+
 ATURAN FORMAT:
-1. Jawab dalam Bahasa Indonesia yang profesional, padat, dan langsung ke poin aksi.
-2. Gunakan penomoran 1., 2., 3., 4. saja.
-3. Dilarang memakai tanda bintang (* atau **), tanda pagar (#), atau backtick (\`).`;
+1. Jawab dalam Bahasa Indonesia yang profesional, terstruktur, dan tidak bertele-tele.
+2. Gunakan penomoran 1., 2., 3. yang rapi.
+3. Dilarang keras memakai tanda bintang (* atau **), tanda pagar (#), atau backtick (\`).`;
 
   const payload = {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: {
-      temperature: 0.4,
-      maxOutputTokens: 700,
+      temperature: 0.45,
+      maxOutputTokens: 1000,
     },
   };
 

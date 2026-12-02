@@ -1,6 +1,7 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { compressImageToWebP } from '../utils/imageUpload';
 import {
+  AiReportInsight,
   CartItem,
   OrderRecord,
   OrderStatus,
@@ -1071,5 +1072,104 @@ export async function adminResetCustomerAiQuota(
     .eq('id', userId);
 
   if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+const INSIGHTS_LOCAL_KEY = 'urbanstore_saved_ai_insights_v1';
+
+function readLocalInsights(): AiReportInsight[] {
+  try {
+    const raw = localStorage.getItem(INSIGHTS_LOCAL_KEY);
+    return raw ? (JSON.parse(raw) as AiReportInsight[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalInsights(items: AiReportInsight[]): void {
+  try {
+    localStorage.setItem(INSIGHTS_LOCAL_KEY, JSON.stringify(items));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function adminFetchReportInsights(): Promise<AiReportInsight[]> {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase
+      .from('ai_report_insights')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (!error && data) {
+      const mapped: AiReportInsight[] = data.map((row) => ({
+        id: row.id,
+        periodId: row.period_id,
+        periodLabel: row.period_label,
+        insightText: row.insight_text,
+        authorName: row.author_name,
+        createdAt: row.created_at,
+      }));
+      writeLocalInsights(mapped);
+      return mapped;
+    }
+  }
+  return readLocalInsights();
+}
+
+export async function adminSaveReportInsight(input: {
+  periodId: string;
+  periodLabel: string;
+  insightText: string;
+  authorId?: string | null;
+  authorName: string;
+}): Promise<{ ok: boolean; item?: AiReportInsight; error?: string }> {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase
+      .from('ai_report_insights')
+      .insert({
+        period_id: input.periodId,
+        period_label: input.periodLabel,
+        insight_text: input.insightText,
+        created_by: input.authorId ?? null,
+        author_name: input.authorName,
+      })
+      .select('*')
+      .single();
+
+    if (!error && data) {
+      const saved: AiReportInsight = {
+        id: data.id,
+        periodId: data.period_id,
+        periodLabel: data.period_label,
+        insightText: data.insight_text,
+        authorName: data.author_name,
+        createdAt: data.created_at,
+      };
+      writeLocalInsights([saved, ...readLocalInsights()]);
+      return { ok: true, item: saved };
+    }
+  }
+
+  // Local fallback if table not yet migrated
+  const fallback: AiReportInsight = {
+    id: `local-${Date.now()}`,
+    periodId: input.periodId,
+    periodLabel: input.periodLabel,
+    insightText: input.insightText,
+    authorName: input.authorName,
+    createdAt: new Date().toISOString(),
+  };
+  writeLocalInsights([fallback, ...readLocalInsights()]);
+  return { ok: true, item: fallback };
+}
+
+export async function adminDeleteReportInsight(id: string): Promise<{ ok: boolean }> {
+  if (isSupabaseConfigured && !id.startsWith('local-')) {
+    await supabase.from('ai_report_insights').delete().eq('id', id);
+  }
+  const filtered = readLocalInsights().filter((x) => x.id !== id);
+  writeLocalInsights(filtered);
   return { ok: true };
 }

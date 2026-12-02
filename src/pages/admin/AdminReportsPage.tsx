@@ -2,22 +2,28 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
+  BookmarkCheck,
   Download,
-  Printer,
+  FileText,
   RefreshCw,
   Sparkles,
+  Trash2,
   TrendingUp,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { useAuth } from '../../context/useAuth';
 import { generateBusinessInsightAi } from '../../services/aiAssistantService';
 import {
+  adminDeleteReportInsight,
   adminFetchAllOrders,
   adminFetchPromoCodes,
+  adminFetchReportInsights,
+  adminSaveReportInsight,
   fetchCatalogFromSupabase,
 } from '../../services/storeService';
-import { OrderRecord, Product, PromoCodeRecord } from '../../types';
+import { AiReportInsight, OrderRecord, Product, PromoCodeRecord } from '../../types';
 import { formatIDR } from '../../utils/format';
+import { exportSalesReportPdf } from '../../utils/reportPdfExport';
 
 type ReportPeriod = 'today' | '7d' | '30d' | 'month' | 'all';
 
@@ -30,29 +36,33 @@ const PERIOD_OPTIONS: Array<{ id: ReportPeriod; label: string }> = [
 ];
 
 export const AdminReportsPage: React.FC = () => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, profile } = useAuth();
   const { showToast } = useStore();
 
   const [period, setPeriod] = useState<ReportPeriod>('30d');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [promos, setPromos] = useState<PromoCodeRecord[]>([]);
+  const [savedInsights, setSavedInsights] = useState<AiReportInsight[]>([]);
   const [loading, setLoading] = useState(true);
   const [aiInsight, setAiInsight] = useState<string | null>(null);
   const [generatingAi, setGeneratingAi] = useState(false);
+  const [savingInsight, setSavingInsight] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const [ordersRes, catalogRes, promosRes] = await Promise.all([
+      const [ordersRes, catalogRes, promosRes, insightsRes] = await Promise.all([
         adminFetchAllOrders(),
         fetchCatalogFromSupabase(true),
         adminFetchPromoCodes(),
+        adminFetchReportInsights(),
       ]);
       setOrders(ordersRes.orders);
       if (catalogRes.ok) setProducts(catalogRes.products);
       setPromos(promosRes.promos);
+      setSavedInsights(insightsRes);
     } finally {
       setLoading(false);
     }
@@ -247,6 +257,50 @@ export const AdminReportsPage: React.FC = () => {
     showToast('Laporan CSV berhasil diunduh!', 'success');
   };
 
+  const handleExportPdf = () => {
+    const periodLabel = PERIOD_OPTIONS.find((p) => p.id === period)?.label || period;
+    exportSalesReportPdf({
+      periodId: period,
+      periodLabel,
+      generatedBy: profile?.fullName || profile?.email || 'Admin UrbanStore',
+      totalRevenue: metrics.totalRevenue,
+      paidRevenue: metrics.paidRevenue,
+      pendingRevenue: metrics.pendingRevenue,
+      totalOrders: metrics.totalOrders,
+      completedCount: metrics.completedCount,
+      cancelledCount: metrics.cancelledCount,
+      completionRate: metrics.completionRate,
+      aov: metrics.aov,
+      totalUnits: metrics.totalUnits,
+      totalDiscount: metrics.totalDiscount,
+      topProducts: metrics.topProducts,
+      lowStockVariants: metrics.lowStockVariants,
+      orders: filteredOrders,
+      aiInsight,
+    });
+    showToast('Dokumen PDF laporan penjualan berhasil diunduh!', 'success');
+  };
+
+  const handleSaveAiInsight = async () => {
+    if (!aiInsight) return;
+    setSavingInsight(true);
+    const periodLabel = PERIOD_OPTIONS.find((p) => p.id === period)?.label || period;
+    const res = await adminSaveReportInsight({
+      periodId: period,
+      periodLabel,
+      insightText: aiInsight,
+      authorId: profile?.id,
+      authorName: profile?.fullName || profile?.email || 'Admin UrbanStore',
+    });
+    setSavingInsight(false);
+    if (res.ok && res.item) {
+      setSavedInsights((prev) => [res.item!, ...prev]);
+      showToast('Hasil insight AI berhasil disimpan agar bisa dibaca ulang!', 'success');
+    } else {
+      showToast(res.error || 'Gagal menyimpan insight.', 'error');
+    }
+  };
+
   const handleAiInsight = async () => {
     setGeneratingAi(true);
     const periodLabel = PERIOD_OPTIONS.find((p) => p.id === period)?.label || period;
@@ -307,11 +361,11 @@ export const AdminReportsPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handleExportPdf}
               className="px-3.5 py-2 border border-hairline bg-canvas text-[11px] font-semibold uppercase tracking-wider text-ink hover:border-ink inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Cetak / PDF</span>
+              <FileText className="w-3.5 h-3.5" />
+              <span>Download PDF</span>
             </button>
             <button
               type="button"
@@ -348,10 +402,21 @@ export const AdminReportsPage: React.FC = () => {
 
         {/* AI Insight Box */}
         {aiInsight && (
-          <div className="border border-ink bg-surface-alt p-5 sm:p-6 space-y-2">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-terracotta">
-              <Sparkles className="w-4 h-4" />
-              <span>Rekomendasi Strategis AI</span>
+          <div className="border border-ink bg-surface-alt p-5 sm:p-6 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
+              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-terracotta">
+                <Sparkles className="w-4 h-4" />
+                <span>Analisa &amp; Strategi Penjualan AI</span>
+              </div>
+              <button
+                type="button"
+                disabled={savingInsight}
+                onClick={handleSaveAiInsight}
+                className="px-3.5 py-1.5 bg-ink text-canvas text-[11px] font-semibold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-400 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <BookmarkCheck className="w-3.5 h-3.5 text-terracotta" />
+                <span>{savingInsight ? 'Menyimpan...' : 'Simpan Insight'}</span>
+              </button>
             </div>
             <p className="text-[13px] text-ink leading-relaxed whitespace-pre-line">{aiInsight}</p>
           </div>
@@ -575,6 +640,54 @@ export const AdminReportsPage: React.FC = () => {
               ))}
             </div>
           </div>
+        </div>
+
+        {/* Saved AI Insights Archive */}
+        <div className="border border-hairline bg-canvas p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between border-b border-hairline pb-3">
+            <div className="flex items-center gap-2">
+              <BookmarkCheck className="w-4 h-4 text-ink" />
+              <h2 className="text-[12px] font-semibold uppercase tracking-widest text-ink">
+                Arsip Insight AI Tersimpan ({savedInsights.length})
+              </h2>
+            </div>
+          </div>
+
+          {savedInsights.length === 0 ? (
+            <p className="text-[13px] text-muted-slate">
+              Belum ada insight AI yang disimpan. Klik &ldquo;Analisa Bisnis AI&rdquo; lalu pilih &ldquo;Simpan Insight&rdquo; untuk menyimpannya di sini.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {savedInsights.map((item) => (
+                <div key={item.id} className="border border-hairline bg-surface-alt p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-slate">
+                      <span className="text-terracotta mr-2">{item.periodLabel}</span>
+                      <span>
+                        {new Date(item.createdAt).toLocaleString('id-ID')} · {item.authorName}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await adminDeleteReportInsight(item.id);
+                        setSavedInsights((prev) => prev.filter((x) => x.id !== item.id));
+                        showToast('Arsip insight dihapus.', 'info');
+                      }}
+                      className="text-[11px] font-semibold uppercase text-terracotta hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Hapus</span>
+                    </button>
+                  </div>
+                  <p className="text-[13px] text-ink leading-relaxed whitespace-pre-line">
+                    {item.insightText}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

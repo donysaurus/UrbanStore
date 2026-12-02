@@ -295,6 +295,17 @@ CREATE TABLE IF NOT EXISTS public.product_edit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_product_edit_logs_product_id ON public.product_edit_logs(product_id, created_at DESC);
 
+-- 4.14 Saved AI Business Report Insights (Admin-only)
+CREATE TABLE IF NOT EXISTS public.ai_report_insights (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  period_id text NOT NULL,
+  period_label text NOT NULL,
+  insight_text text NOT NULL,
+  created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  author_name text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- 5. INDEXES FOR QUERY PERFORMANCE
 CREATE INDEX IF NOT EXISTS idx_products_category_active ON public.products(category, is_active);
 CREATE INDEX IF NOT EXISTS idx_products_department ON public.products(department);
@@ -829,6 +840,7 @@ ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.newsletter_subscribers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_edit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_report_insights ENABLE ROW LEVEL SECURITY;
 
 -- Profiles
 DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
@@ -932,12 +944,17 @@ DROP POLICY IF EXISTS "Admins manage product edit logs" ON public.product_edit_l
 CREATE POLICY "Admins manage product edit logs" ON public.product_edit_logs
 FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
+-- Saved AI Report Insights (Admin only)
+DROP POLICY IF EXISTS "Admins manage ai report insights" ON public.ai_report_insights;
+CREATE POLICY "Admins manage ai report insights" ON public.ai_report_insights
+FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
 -- 9. GRANT SCHEMA, TABLE & RPC PRIVILEGES (Required alongside RLS)
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 
 -- Public catalog & reference tables (RLS restricts writes to admin)
 GRANT SELECT ON public.products, public.product_variants, public.shipping_methods, public.payment_methods, public.product_reviews TO anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.product_variants, public.shipping_methods, public.payment_methods, public.promo_codes, public.product_reviews, public.product_edit_logs TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.product_variants, public.shipping_methods, public.payment_methods, public.promo_codes, public.product_reviews, public.product_edit_logs, public.ai_report_insights TO authenticated;
 
 -- Authenticated user tables (RLS restricts to own rows or admin)
 GRANT SELECT, UPDATE ON public.profiles TO authenticated;
