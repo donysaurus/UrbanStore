@@ -68,12 +68,26 @@ export const AiStylistWidget: React.FC = () => {
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [quota, setQuota] = useState<QuotaState>(() => readQuota(storageKey));
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setQuota(readQuota(storageKey));
   }, [storageKey]);
+
+  useEffect(() => {
+    if (!isOpen || !quota.firstChatAt) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (quota.firstChatAt && current - quota.firstChatAt >= RESET_WINDOW_MS) {
+        setQuota(readQuota(storageKey));
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isOpen, quota.firstChatAt, storageKey]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -89,15 +103,24 @@ export const AiStylistWidget: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);
 
-  const currentQuota = readQuota(storageKey);
+  const currentQuota = quota;
   const remainingChats = Math.max(0, MAX_CHATS_PER_DAY - currentQuota.count);
   const isLimitReached = remainingChats <= 0;
 
-  const resetTimeText = currentQuota.firstChatAt
-    ? new Date(currentQuota.firstChatAt + RESET_WINDOW_MS).toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+  const resetRemainingMs = currentQuota.firstChatAt
+    ? Math.max(0, currentQuota.firstChatAt + RESET_WINDOW_MS - nowMs)
+    : 0;
+
+  const formatResetCountdown = (ms: number): string => {
+    const totalSeconds = Math.floor(ms / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return `${String(hours).padStart(2, '0')}j ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}d`;
+  };
+
+  const resetCountdownText = currentQuota.firstChatAt
+    ? formatResetCountdown(resetRemainingMs)
     : null;
 
   const handleSend = async (textToSend?: string) => {
@@ -160,7 +183,8 @@ export const AiStylistWidget: React.FC = () => {
                 </span>
               </div>
               <p className="text-[11px] text-neutral-300 mt-0.5 tabular-nums">
-                Sisa {remainingChats}/{MAX_CHATS_PER_DAY} chat · Reset 24 jam
+                Sisa {remainingChats}/{MAX_CHATS_PER_DAY} chat ·{' '}
+                {resetCountdownText ? `Reset ${resetCountdownText}` : 'Reset 24 jam sejak chat ke-1'}
               </p>
             </div>
             <button
@@ -220,9 +244,9 @@ export const AiStylistWidget: React.FC = () => {
 
           {/* Error / Limit Notice */}
           {(errorMsg || isLimitReached) && (
-            <div className="px-3.5 py-2 bg-canvas border-t border-hairline text-[11px] text-terracotta font-medium">
+            <div className="px-3.5 py-2 bg-canvas border-t border-hairline text-[11px] text-terracotta font-medium tabular-nums">
               {errorMsg ||
-                `Kuota 5 chat per 24 jam sudah habis.${resetTimeText ? ` Reset sekitar pukul ${resetTimeText}.` : ''}`}
+                `Kuota 5 chat habis.${resetCountdownText ? ` Reset otomatis dalam ${resetCountdownText}.` : ''}`}
             </div>
           )}
 
