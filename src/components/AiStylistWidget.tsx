@@ -3,6 +3,7 @@ import { MessageSquare, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useAuth } from '../context/useAuth';
 import { AiChatMessage, askUrbanStoreAi } from '../services/aiAssistantService';
+import { syncMyAiQuotaToSupabase } from '../services/storeService';
 
 const MAX_CHATS_PER_DAY = 5;
 const RESET_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -84,7 +85,7 @@ const QUICK_PROMPTS = [
 ];
 
 export const AiStylistWidget: React.FC = () => {
-  const { user } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const { products } = useStore();
   const storageKey = getQuotaStorageKey(user?.id);
   const historyKey = getHistoryStorageKey(user?.id);
@@ -105,6 +106,35 @@ export const AiStylistWidget: React.FC = () => {
     setQuota(readQuota(storageKey));
     setMessages(readChatHistory(historyKey, [INITIAL_GREETING]));
   }, [historyKey, storageKey]);
+
+  // Refresh profile when chat opens so Admin quota resets apply immediately
+  useEffect(() => {
+    if (isOpen && user) {
+      refreshProfile();
+    }
+  }, [isOpen, refreshProfile, user]);
+
+  // Sync Supabase profile quota & admin reset state into local quota
+  useEffect(() => {
+    if (!user || !profile) return;
+    const dbCount = profile.aiChatCount ?? 0;
+    const dbFirstAt = profile.aiFirstChatAt ? new Date(profile.aiFirstChatAt).getTime() : null;
+    const dbResetAt = profile.aiQuotaResetAt ? new Date(profile.aiQuotaResetAt).getTime() : 0;
+
+    setQuota((prev) => {
+      if (dbResetAt > 0 && (!prev.firstChatAt || dbResetAt >= prev.firstChatAt) && dbCount === 0) {
+        const cleared = { count: 0, firstChatAt: null };
+        saveQuota(storageKey, cleared);
+        return cleared;
+      }
+      if (dbCount > prev.count && dbFirstAt && Date.now() - dbFirstAt < RESET_WINDOW_MS) {
+        const synced = { count: dbCount, firstChatAt: dbFirstAt };
+        saveQuota(storageKey, synced);
+        return synced;
+      }
+      return prev;
+    });
+  }, [profile, storageKey, user]);
 
   useEffect(() => {
     saveChatHistory(historyKey, messages);
@@ -201,6 +231,10 @@ export const AiStylistWidget: React.FC = () => {
     };
     saveQuota(storageKey, updatedQuota);
     setQuota(updatedQuota);
+
+    if (user) {
+      syncMyAiQuotaToSupabase(user.id, updatedQuota.count, updatedQuota.firstChatAt);
+    }
 
     setMessages((prev) => [...prev, { role: 'model', text: res.reply }]);
   };

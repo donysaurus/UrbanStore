@@ -123,6 +123,7 @@ export default function App() {
                   <Route path="orders" element={<AdminDashboardPage section="orders" />} />
                   <Route path="products" element={<AdminDashboardPage section="inventory" />} />
                   <Route path="promos" element={<AdminDashboardPage section="promos" />} />
+                  <Route path="ai-quota" element={<AdminDashboardPage section="ai-quota" />} />
                 </Route>
               </Route>
 

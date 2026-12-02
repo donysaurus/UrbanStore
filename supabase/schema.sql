@@ -70,9 +70,17 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   phone_whatsapp text,
   role public.user_role NOT NULL DEFAULT 'customer',
   default_address jsonb,
+  ai_chat_count integer NOT NULL DEFAULT 0,
+  ai_first_chat_at timestamptz,
+  ai_quota_reset_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Safe migration for AI chat quota tracking on existing profiles table
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS ai_chat_count integer NOT NULL DEFAULT 0;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS ai_first_chat_at timestamptz;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS ai_quota_reset_at timestamptz;
 
 -- 4.2 Products
 CREATE TABLE IF NOT EXISTS public.products (

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Check, Database, Package, RefreshCw, ShieldAlert, Tag } from 'lucide-react';
+import { AlertTriangle, Check, Database, Package, RefreshCw, ShieldAlert, Sparkles, Tag } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useStore } from '../context/StoreContext';
 import {
@@ -8,7 +8,9 @@ import {
   adminCreatePromoCode,
   adminDeleteProduct,
   adminFetchAllOrders,
+  adminFetchCustomerQuotas,
   adminFetchPromoCodes,
+  adminResetCustomerAiQuota,
   adminToggleProductSoldOut,
   adminTogglePromoCode,
   adminUpdateOrderStatus,
@@ -17,10 +19,10 @@ import {
   fetchCatalogFromSupabase,
   uploadProductImageToSupabase,
 } from '../services/storeService';
-import { OrderRecord, OrderStatus, Product, PromoCodeRecord } from '../types';
+import { OrderRecord, OrderStatus, Product, PromoCodeRecord, UserProfile } from '../types';
 import { formatIDR } from '../utils/format';
 
-type AdminTab = 'overview' | 'orders' | 'inventory' | 'promos';
+type AdminTab = 'overview' | 'orders' | 'inventory' | 'promos' | 'ai-quota';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'Menunggu Pembayaran',
@@ -46,6 +48,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [adminProducts, setAdminProducts] = useState<Product[]>([]);
   const [promos, setPromos] = useState<PromoCodeRecord[]>([]);
+  const [customers, setCustomers] = useState<UserProfile[]>([]);
   const [loadingData, setLoadingData] = useState(false);
 
   // Order edits map
@@ -94,11 +97,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
     if (!isAdmin) return;
     setLoadingData(true);
     try {
-      const [ordersRes, catalogRes, promosRes] = await Promise.all([
+      const [ordersRes, catalogRes, promosRes, customersRes] = await Promise.all([
         adminFetchAllOrders(),
         fetchCatalogFromSupabase(true),
         adminFetchPromoCodes(),
+        adminFetchCustomerQuotas(),
       ]);
+
+      setCustomers(customersRes.customers);
 
       setOrders(ordersRes.orders);
       const nextOrderEdits: Record<string, { status: OrderStatus; trackingNumber: string }> = {};
@@ -382,6 +388,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
           >
             <Tag className="w-4 h-4" />
             <span>Kode Promo ({promos.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('ai-quota')}
+            className={`px-5 py-3 text-[12px] font-semibold uppercase tracking-widest inline-flex items-center gap-2 cursor-pointer border-b-2 transition-colors ${
+              activeTab === 'ai-quota'
+                ? 'border-ink text-ink'
+                : 'border-transparent text-muted-slate hover:text-ink'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Kuota AI ({customers.length})</span>
           </button>
         </div>
 
@@ -896,6 +914,74 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* TAB 4: KUOTA AI CUSTOMER */}
+        {activeTab === 'ai-quota' && (
+          <div className="space-y-4">
+            <div className="border border-hairline bg-surface-alt p-4 text-[13px] text-muted-slate">
+              Kelola kuota chat AI (maks. 5 chat per 24 jam) untuk customer terdaftar. Customer yang
+              kuotanya sudah habis (0/5) dapat di-reset kembali ke 5/5 secara instan.
+            </div>
+
+            {customers.length === 0 ? (
+              <div className="border border-hairline bg-surface-alt p-10 text-center text-[13px] text-muted-slate">
+                Belum ada customer terdaftar di database.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {customers.map((c) => {
+                  const used = c.aiChatCount ?? 0;
+                  const remaining = Math.max(0, 5 - used);
+                  const isExhausted = remaining === 0;
+                  return (
+                    <div
+                      key={c.id}
+                      className="border border-hairline bg-canvas p-4 flex flex-wrap items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-ink text-[14px]">
+                            {c.fullName || 'Customer UrbanStore'}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest border ${
+                              isExhausted
+                                ? 'bg-surface-alt text-terracotta border-terracotta'
+                                : 'bg-surface-alt text-ink border-hairline'
+                            }`}
+                          >
+                            Sisa {remaining}/5 Chat
+                          </span>
+                        </div>
+                        <p className="text-[12px] text-muted-slate">
+                          {c.email}
+                          {c.phoneWhatsapp ? ` · ${c.phoneWhatsapp}` : ''}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={used === 0}
+                        onClick={async () => {
+                          const res = await adminResetCustomerAiQuota(c.id);
+                          if (res.ok) {
+                            showToast(`Kuota AI ${c.email} di-reset ke 5/5!`, 'success');
+                            await loadAdminData();
+                          } else {
+                            showToast(res.error || 'Gagal reset kuota AI.', 'error');
+                          }
+                        }}
+                        className="px-4 py-2 bg-ink text-canvas text-[11px] font-semibold uppercase tracking-widest hover:bg-neutral-800 disabled:bg-neutral-300 disabled:text-neutral-600 cursor-pointer"
+                      >
+                        {used === 0 ? 'Sudah Penuh (5/5)' : 'Reset Kuota ke 5/5'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

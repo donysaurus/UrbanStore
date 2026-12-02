@@ -134,6 +134,9 @@ export interface UserProfile {
   phoneWhatsapp: string | null;
   role: UserRole;
   defaultAddress: ShippingAddress | null;
+  aiChatCount?: number;
+  aiFirstChatAt?: string | null;
+  aiQuotaResetAt?: string | null;
   createdAt: string;
 }
 

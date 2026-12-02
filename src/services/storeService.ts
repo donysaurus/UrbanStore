@@ -181,6 +181,9 @@ export async function fetchProfileById(userId: string): Promise<UserProfile | nu
     phoneWhatsapp: data.phone_whatsapp ?? null,
     role: (data.role as UserRole) ?? 'customer',
     defaultAddress: (data.default_address as ShippingAddress | null) ?? null,
+    aiChatCount: typeof data.ai_chat_count === 'number' ? data.ai_chat_count : 0,
+    aiFirstChatAt: data.ai_first_chat_at ?? null,
+    aiQuotaResetAt: data.ai_quota_reset_at ?? null,
     createdAt: data.created_at,
   };
 }
@@ -850,4 +853,64 @@ export async function uploadPaymentProofToSupabase(
       error: err instanceof Error ? err.message : 'Gagal mengunggah bukti transfer.',
     };
   }
+}
+
+export async function syncMyAiQuotaToSupabase(
+  userId: string,
+  count: number,
+  firstChatAtMs: number | null
+): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  await supabase
+    .from('profiles')
+    .update({
+      ai_chat_count: Math.max(0, count),
+      ai_first_chat_at: firstChatAtMs ? new Date(firstChatAtMs).toISOString() : null,
+    })
+    .eq('id', userId);
+}
+
+export async function adminFetchCustomerQuotas(): Promise<{
+  customers: UserProfile[];
+  error?: string;
+}> {
+  if (!isSupabaseConfigured) return { customers: [], error: 'Supabase belum terkonfigurasi.' };
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('role', 'customer')
+    .order('created_at', { ascending: false });
+
+  if (error) return { customers: [], error: error.message };
+
+  return {
+    customers: (data ?? []).map((row) => ({
+      id: row.id,
+      email: row.email,
+      fullName: row.full_name ?? '',
+      phoneWhatsapp: row.phone_whatsapp ?? null,
+      role: (row.role as UserRole) ?? 'customer',
+      defaultAddress: (row.default_address as ShippingAddress | null) ?? null,
+      aiChatCount: typeof row.ai_chat_count === 'number' ? row.ai_chat_count : 0,
+      aiFirstChatAt: row.ai_first_chat_at ?? null,
+      aiQuotaResetAt: row.ai_quota_reset_at ?? null,
+      createdAt: row.created_at,
+    })),
+  };
+}
+
+export async function adminResetCustomerAiQuota(
+  userId: string
+): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      ai_chat_count: 0,
+      ai_first_chat_at: null,
+      ai_quota_reset_at: new Date().toISOString(),
+    })
+    .eq('id', userId);
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
 }
