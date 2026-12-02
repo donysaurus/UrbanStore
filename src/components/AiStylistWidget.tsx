@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, MessageSquare, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useAuth } from '../context/useAuth';
 import { AiChatMessage, askUrbanStoreAi } from '../services/aiAssistantService';
@@ -300,7 +301,26 @@ export const AiStylistWidget: React.FC = () => {
                       : 'bg-canvas text-ink border-hairline'
                   }`}
                 >
-                  {msg.text}
+                  {msg.role === 'model'
+                    ? msg.text.split(/(\/product\/[a-zA-Z0-9-_]+)/g).map((part, partIdx) => {
+                        if (/^\/product\/[a-zA-Z0-9-_]+$/.test(part)) {
+                          const slug = part.replace('/product/', '');
+                          const matched = products.find((p) => p.slug === slug);
+                          return (
+                            <Link
+                              key={partIdx}
+                              to={part}
+                              onClick={() => setIsOpen(false)}
+                              className="inline-flex items-center gap-1 my-1 px-2.5 py-1 bg-surface-alt border border-ink text-[11px] font-semibold uppercase tracking-wider text-ink hover:bg-ink hover:text-canvas transition-colors"
+                            >
+                              <span>{matched ? `Lihat ${matched.name}` : 'Lihat Detail Produk'}</span>
+                              <ArrowUpRight className="w-3 h-3 shrink-0" />
+                            </Link>
+                          );
+                        }
+                        return <React.Fragment key={partIdx}>{part}</React.Fragment>;
+                      })
+                    : msg.text}
                 </div>
               </div>
             ))}

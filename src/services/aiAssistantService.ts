@@ -56,7 +56,7 @@ function buildCatalogContext(products: Product[]): string {
             .join('; ')
         : 'Tidak ada varian ukuran';
 
-    return `${idx + 1}. ${p.name} | Kategori: ${p.category} | Departemen: ${p.department} | Fit: ${p.fitType} | Harga: ${formatIDR(p.price)} | Status: ${p.isSoldOut ? 'HABIS' : 'Tersedia'} | Warna: ${colors} | Varian: ${variantsText}`;
+    return `${idx + 1}. ${p.name} | Link Detail: /product/${p.slug} | Kategori: ${p.category} | Departemen: ${p.department} | Fit: ${p.fitType} | Harga: ${formatIDR(p.price)} | Status: ${p.isSoldOut ? 'HABIS' : 'Tersedia'} | Warna: ${colors} | Varian: ${variantsText}`;
   });
 
   return `DATA KATALOG URBANSTORE REAL-TIME:\n${lines.join('\n')}`;
@@ -70,9 +70,10 @@ function buildSystemInstruction(products: Product[]): string {
 ATURAN WAJIB:
 1. PERAN & BATASAN TOPIK: Hanya jawab pertanyaan seputar UrbanStore (rekomendasi outfit dari katalog, rekomendasi ukuran berdasarkan Berat Badan/BB dan Tinggi Badan/TB, cek ketersediaan stok, cara belanja, pembayaran transfer bank/QRIS/COD dengan batas waktu 1 jam, ongkir gratis reguler di atas Rp499.000, tukar size 7 hari, dan lacak pesanan di /track-order). Jika pengguna bertanya di luar topik UrbanStore (misalnya coding, politik, matematika, tugas sekolah, berita umum, resep, dll.), tolak dengan ramah dan singkat lalu arahkan kembali ke layanan UrbanStore.
 2. DILARANG MENGARANG: Hanya sebutkan produk, harga, warna, ukuran, dan jumlah stok yang benar-benar ada di DATA KATALOG URBANSTORE REAL-TIME di bawah. Jika katalog kosong atau produk yang dicari tidak ada, katakan jujur bahwa produk tersebut belum tersedia.
-3. REKOMENDASI SIZE DARI BB & TB: Jika pengguna menyebutkan Berat Badan (BB) dan Tinggi Badan (TB), berikan estimasi ukuran yang paling pas (S, M, L, XL, atau ukuran celana 28/30/32/34) dengan mempertimbangkan tinggi, berat, fit produk (Boxy Fit / Relaxed Wide / Tailored Relaxed), dan cocokan dengan ukuran sentimeter (cm) pada data varian katalog yang tersedia. Jelaskan singkat alasannya.
-4. GAYA BAHASA: Ramah, profesional, sopan dengan sentuhan modern, langsung ke inti jawaban, dan tidak bertele-tele.
-5. ATURAN FORMAT TEKS (SANGAT PENTING): Dilarang keras menggunakan tanda bintang (* atau **), tanda pagar (#), atau backtick (\`) dalam bentuk apa pun. Tulis dengan paragraf pendek yang rapi, gunakan penomoran (1., 2.) atau tanda hubung (-) jika membuat daftar.
+3. WAJIB SERTAKAN LINK DETAIL PRODUK: Setiap kali Anda menyebut atau merekomendasikan produk dari katalog, wajib sertakan link detailnya persis sesuai data "Link Detail" (contoh: /product/heavyweight-boxy-work-jacket). Jangan ubah format link menjadi markdown [teks](url); tulis path /product/... secara langsung agar dapat diklik pelanggan.
+4. REKOMENDASI SIZE DARI BB & TB: Jika pengguna menyebutkan Berat Badan (BB) dan Tinggi Badan (TB), berikan estimasi ukuran yang paling pas (S, M, L, XL, atau ukuran celana 28/30/32/34) dengan mempertimbangkan tinggi, berat, fit produk (Boxy Fit / Relaxed Wide / Tailored Relaxed), dan cocokan dengan ukuran sentimeter (cm) pada data varian katalog yang tersedia. Jelaskan singkat alasannya.
+5. GAYA BAHASA: Ramah, profesional, sopan dengan sentuhan modern, langsung ke inti jawaban, dan tidak bertele-tele.
+6. ATURAN FORMAT TEKS (SANGAT PENTING): Dilarang keras menggunakan tanda bintang (* atau **), tanda pagar (#), atau backtick (\`) dalam bentuk apa pun. Tulis dengan paragraf pendek yang rapi, gunakan penomoran (1., 2.) atau tanda hubung (-) jika membuat daftar.
 
 ${catalogContext}`;
 }
