@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFEFEF"/>
+  <ellipse cx="300" cy="680" rx="160" ry="16" fill="#DEDED9"/>
+  <!-- Camp Collar Shirt -->
+  <path d="M215 160 L262 145 L300 185 L338 145 L385 160 L488 232 L448 345 L404 318 L404 620 L196 620 L196 318 L152 345 L112 232 Z" fill="#D9D2C5" stroke="#8E8678" stroke-width="2.5"/>
+  <!-- Open Camp Collar Lapels -->
+  <path d="M262 145 L228 210 L292 200 Z" fill="#CEC5B5" stroke="#8E8678" stroke-width="2"/>
+  <path d="M338 145 L372 210 L308 200 Z" fill="#CEC5B5" stroke="#8E8678" stroke-width="2"/>
+  <!-- Button Placket -->
+  <line x1="300" y1="195" x2="300" y2="620" stroke="#A69E8F" stroke-width="2"/>
+  <circle cx="300" cy="238" r="4" fill="#6B6357"/>
+  <circle cx="300" cy="308" r="4" fill="#6B6357"/>
+  <circle cx="300" cy="378" r="4" fill="#6B6357"/>
+  <circle cx="300" cy="448" r="4" fill="#6B6357"/>
+  <circle cx="300" cy="518" r="4" fill="#6B6357"/>
+  <!-- Left Chest Patch Pocket -->
+  <path d="M328 275 L382 275 L382 332 Q355 342 328 332 Z" fill="#CFC7B9" stroke="#8E8678" stroke-width="1.5"/>
+  <text x="300" y="752" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" letter-spacing="3" fill="#6B6B66">URBANSTORE · CAMP COLLAR SHIRT</text>
+</svg>

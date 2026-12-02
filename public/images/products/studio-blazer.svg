@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFEFEF"/>
+  <ellipse cx="300" cy="695" rx="160" ry="16" fill="#DEDED9"/>
+  <!-- Single-Breasted Minimalist Studio Blazer -->
+  <path d="M215 155 L268 135 L300 245 L332 135 L385 155 L480 218 L452 400 L408 390 L410 272 L412 640 L188 640 L190 272 L192 390 L148 400 L120 218 Z" fill="#232322" stroke="#111111" stroke-width="2.5"/>
+  <!-- Notch Lapels -->
+  <path d="M268 135 L242 225 L298 340 L288 215 Z" fill="#2F2F2E" stroke="#111111" stroke-width="2"/>
+  <path d="M332 135 L358 225 L302 340 L312 215 Z" fill="#2F2F2E" stroke="#111111" stroke-width="2"/>
+  <!-- Center Seam & 2-Button Closure -->
+  <line x1="300" y1="340" x2="300" y2="635" stroke="#141413" stroke-width="2"/>
+  <circle cx="300" cy="390" r="5.5" fill="#464644" stroke="#111111" stroke-width="1.5"/>
+  <circle cx="300" cy="465" r="5.5" fill="#464644" stroke="#111111" stroke-width="1.5"/>
+  <!-- Chest Welt & Lower Flap Pockets -->
+  <line x1="334" y1="290" x2="378" y2="282" stroke="#464644" stroke-width="3"/>
+  <rect x="208" y="485" width="60" height="14" fill="#1A1A19" stroke="#363634" stroke-width="1.5"/>
+  <rect x="332" y="485" width="60" height="14" fill="#1A1A19" stroke="#363634" stroke-width="1.5"/>
+  <text x="300" y="752" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" letter-spacing="3" fill="#6B6B66">URBANSTORE · STUDIO BLAZER</text>
+</svg>

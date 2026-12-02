@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFEFEF"/>
+  <ellipse cx="300" cy="670" rx="160" ry="16" fill="#DEDED9"/>
+  <!-- Hood -->
+  <path d="M240 155 Q300 95 360 155 L345 185 L255 185 Z" fill="#4B5346" stroke="#2D3329" stroke-width="2.5"/>
+  <!-- Cropped Windbreaker Body & Sleeves -->
+  <path d="M210 175 L255 160 Q300 178 345 160 L390 175 L490 245 L458 395 L412 385 L414 275 L412 560 L188 560 L186 275 L188 385 L142 395 L110 245 Z" fill="#5D6354" stroke="#2D3329" stroke-width="2.5"/>
+  <!-- Raglan Seams -->
+  <path d="M255 162 L186 275" stroke="#444A3D" stroke-width="2" stroke-dasharray="5 3"/>
+  <path d="M345 162 L414 275" stroke="#444A3D" stroke-width="2" stroke-dasharray="5 3"/>
+  <!-- Center Technical Zip -->
+  <line x1="300" y1="176" x2="300" y2="560" stroke="#22261F" stroke-width="3.5"/>
+  <!-- Drawstrings -->
+  <line x1="278" y1="174" x2="274" y2="232" stroke="#E5E5E0" stroke-width="2.5"/>
+  <line x1="322" y1="174" x2="326" y2="232" stroke="#E5E5E0" stroke-width="2.5"/>
+  <!-- Zip Pockets -->
+  <line x1="210" y1="420" x2="228" y2="475" stroke="#22261F" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="390" y1="420" x2="372" y2="475" stroke="#22261F" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Elastic Cropped Hem -->
+  <rect x="188" y="540" width="224" height="20" fill="#4B5346" stroke="#2D3329" stroke-width="2"/>
+  <text x="300" y="752" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" letter-spacing="3" fill="#6B6B66">URBANSTORE · NYLON WINDBREAKER</text>
+</svg>

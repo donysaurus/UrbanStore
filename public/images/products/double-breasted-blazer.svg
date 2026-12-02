@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFEFEF"/>
+  <ellipse cx="300" cy="695" rx="160" ry="16" fill="#DEDED9"/>
+  <!-- Double-Breasted Wool-Blend Blazer -->
+  <path d="M215 155 L268 135 L300 220 L332 135 L385 155 L480 218 L452 400 L408 390 L410 272 L416 640 L184 640 L190 272 L192 390 L148 400 L120 218 Z" fill="#4E3829" stroke="#261A12" stroke-width="2.5"/>
+  <!-- Peak Lapels -->
+  <path d="M268 135 L235 235 L298 335 L286 205 Z" fill="#5D4433" stroke="#261A12" stroke-width="2"/>
+  <path d="M332 135 L365 235 L302 335 L314 205 Z" fill="#5D4433" stroke="#261A12" stroke-width="2"/>
+  <!-- Double-Breasted 6-Button Matrix -->
+  <circle cx="268" cy="365" r="5" fill="#1E140E"/>
+  <circle cx="332" cy="365" r="5" fill="#1E140E"/>
+  <circle cx="268" cy="425" r="5" fill="#1E140E"/>
+  <circle cx="332" cy="425" r="5" fill="#1E140E"/>
+  <circle cx="268" cy="485" r="5" fill="#1E140E"/>
+  <circle cx="332" cy="485" r="5" fill="#1E140E"/>
+  <!-- Flap Pockets -->
+  <rect x="206" y="485" width="54" height="14" fill="#3D2B1F" stroke="#261A12" stroke-width="1.5"/>
+  <rect x="340" y="485" width="54" height="14" fill="#3D2B1F" stroke="#261A12" stroke-width="1.5"/>
+  <text x="300" y="752" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" letter-spacing="3" fill="#6B6B66">URBANSTORE · DOUBLE-BREASTED BLAZER</text>
+</svg>

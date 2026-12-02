@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFEFEF"/>
+  <ellipse cx="300" cy="650" rx="125" ry="14" fill="#DEDED9"/>
+  <!-- Mock-Neck Sleeveless Top -->
+  <path d="M252 145 L348 145 L352 182 L392 198 Q365 268 375 335 L370 570 L230 570 L225 335 Q235 268 208 198 L248 182 Z" fill="#2A2624" stroke="#111111" stroke-width="2.5"/>
+  <!-- Mock Neck Collar -->
+  <rect x="252" y="145" width="96" height="36" fill="#35302E" stroke="#111111" stroke-width="2"/>
+  <!-- Vertical Ribbed Texture Lines -->
+  <line x1="255" y1="195" x2="255" y2="565" stroke="#3D3835" stroke-width="1.5"/>
+  <line x1="280" y1="195" x2="280" y2="565" stroke="#3D3835" stroke-width="1.5"/>
+  <line x1="300" y1="195" x2="300" y2="565" stroke="#3D3835" stroke-width="1.5"/>
+  <line x1="320" y1="195" x2="320" y2="565" stroke="#3D3835" stroke-width="1.5"/>
+  <line x1="345" y1="195" x2="345" y2="565" stroke="#3D3835" stroke-width="1.5"/>
+  <text x="300" y="752" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" letter-spacing="3" fill="#6B6B66">URBANSTORE · MOCK-NECK TOP</text>
+</svg>

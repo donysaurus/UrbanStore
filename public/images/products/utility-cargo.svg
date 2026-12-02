@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#EFEFEF"/>
+  <ellipse cx="300" cy="705" rx="150" ry="15" fill="#DEDED9"/>
+  <!-- Relaxed Utility Cargo Pants -->
+  <path d="M210 135 L390 135 L425 665 L325 665 L300 325 L275 665 L175 665 Z" fill="#464E43" stroke="#222720" stroke-width="2.5"/>
+  <!-- Waistband & Drawcord -->
+  <rect x="210" y="135" width="180" height="30" fill="#3A4137" stroke="#222720" stroke-width="2"/>
+  <path d="M292 165 Q288 195 282 212" stroke="#D5D2CA" stroke-width="2.5" fill="none"/>
+  <path d="M308 165 Q312 195 318 212" stroke="#D5D2CA" stroke-width="2.5" fill="none"/>
+  <!-- Side Gusset Cargo Pockets -->
+  <rect x="176" y="325" width="38" height="115" rx="2" fill="#3B4238" stroke="#222720" stroke-width="2"/>
+  <path d="M176 325 L214 325 L214 352 L176 352 Z" fill="#4D5649" stroke="#222720" stroke-width="1.5"/>
+  <rect x="386" y="325" width="38" height="115" rx="2" fill="#3B4238" stroke="#222720" stroke-width="2"/>
+  <path d="M386 325 L424 325 L424 352 L386 352 Z" fill="#4D5649" stroke="#222720" stroke-width="1.5"/>
+  <!-- Knee Articulation Darts -->
+  <line x1="186" y1="475" x2="265" y2="475" stroke="#2E342C" stroke-width="2"/>
+  <line x1="335" y1="475" x2="414" y2="475" stroke="#2E342C" stroke-width="2"/>
+  <text x="300" y="752" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" letter-spacing="3" fill="#6B6B66">URBANSTORE · UTILITY CARGO</text>
+</svg>
