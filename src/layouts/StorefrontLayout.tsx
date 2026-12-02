@@ -1,5 +1,6 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
+import { AiStylistWidget } from '../components/AiStylistWidget';
 import { CartDrawer } from '../components/CartDrawer';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
@@ -23,6 +24,7 @@ export const StorefrontLayout: React.FC = () => {
       <SizeGuideModal />
       <SearchModal />
       <Toast />
+      <AiStylistWidget />
     </div>
   );
 };
