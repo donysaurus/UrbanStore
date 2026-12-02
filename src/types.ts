@@ -153,6 +153,16 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export interface ProductEditLog {
+  id: string;
+  productId: string;
+  editorName: string;
+  editorEmail?: string | null;
+  actionType: string;
+  changeSummary: string;
+  createdAt: string;
+}
+
 export interface PromoCodeRecord {
   code: string;
   discountType: 'percentage' | 'fixed';

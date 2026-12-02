@@ -9,6 +9,7 @@ import {
   adminDeleteProduct,
   adminFetchAllOrders,
   adminFetchCustomerQuotas,
+  adminFetchProductEditLogs,
   adminFetchPromoCodes,
   adminResetCustomerAiQuota,
   adminToggleProductSoldOut,
@@ -19,7 +20,15 @@ import {
   fetchCatalogFromSupabase,
   uploadProductImageToSupabase,
 } from '../services/storeService';
-import { OrderRecord, OrderStatus, Product, PromoCodeRecord, SilhouetteFit, UserProfile } from '../types';
+import {
+  OrderRecord,
+  OrderStatus,
+  Product,
+  ProductEditLog,
+  PromoCodeRecord,
+  SilhouetteFit,
+  UserProfile,
+} from '../types';
 import { formatIDR } from '../utils/format';
 
 type AdminTab = 'overview' | 'orders' | 'inventory' | 'promos' | 'ai-quota';
@@ -72,6 +81,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
   const [adminProducts, setAdminProducts] = useState<Product[]>([]);
   const [promos, setPromos] = useState<PromoCodeRecord[]>([]);
   const [customers, setCustomers] = useState<UserProfile[]>([]);
+  const [productLogs, setProductLogs] = useState<ProductEditLog[]>([]);
+  const [historyProductId, setHistoryProductId] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(false);
 
   // Order edits map
@@ -143,27 +154,42 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
   // Edit product state
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editProdName, setEditProdName] = useState('');
+  const [editProdSku, setEditProdSku] = useState('');
   const [editProdCategory, setEditProdCategory] = useState<'pria' | 'wanita' | 'unisex'>('pria');
   const [editProdDept, setEditProdDept] = useState<
     'Outerwear' | 'T-Shirts & Tops' | 'Pants & Trousers' | 'Blazers & Tailoring'
   >('Outerwear');
+  const [editProdSubCategory, setEditProdSubCategory] = useState('');
   const [editProdPrice, setEditProdPrice] = useState('');
+  const [editProdMaterial, setEditProdMaterial] = useState('');
+  const [editProdFitType, setEditProdFitType] = useState<SilhouetteFit>('Reguler');
+  const [editProdBestSeller, setEditProdBestSeller] = useState(false);
+  const [editProdColorName, setEditProdColorName] = useState('Onyx Black');
+  const [editProdColorHex, setEditProdColorHex] = useState('#111111');
   const [editProdSpec, setEditProdSpec] = useState('');
-  const [editProdImage, setEditProdImage] = useState('');
+  const [editProdModelInfo, setEditProdModelInfo] = useState('');
+  const [editProdDescription, setEditProdDescription] = useState('');
+  const [editProdDetails, setEditProdDetails] = useState('');
+  const [editProdCare, setEditProdCare] = useState('');
+  const [editProdImages, setEditProdImages] = useState<string[]>([]);
+  const [editSizeStocks, setEditSizeStocks] =
+    useState<Record<string, { enabled: boolean; stock: number }>>(INITIAL_SIZE_STOCKS);
   const [savingEditProd, setSavingEditProd] = useState(false);
 
   const loadAdminData = useCallback(async () => {
     if (!isAdmin) return;
     setLoadingData(true);
     try {
-      const [ordersRes, catalogRes, promosRes, customersRes] = await Promise.all([
+      const [ordersRes, catalogRes, promosRes, customersRes, logsRes] = await Promise.all([
         adminFetchAllOrders(),
         fetchCatalogFromSupabase(true),
         adminFetchPromoCodes(),
         adminFetchCustomerQuotas(),
+        adminFetchProductEditLogs(),
       ]);
 
       setCustomers(customersRes.customers);
+      setProductLogs(logsRes.logs);
 
       setOrders(ordersRes.orders);
       const nextOrderEdits: Record<string, { status: OrderStatus; trackingNumber: string }> = {};
@@ -285,9 +311,17 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
     }
   };
 
-  const handleSaveVariantStock = async (variantId: string, productId: string) => {
+  const handleSaveVariantStock = async (
+    variantId: string,
+    productId: string,
+    sizeLabel?: string
+  ) => {
     const nextStock = stockEdits[variantId] ?? 0;
-    const res = await adminUpdateVariantStock(variantId, nextStock, productId);
+    const res = await adminUpdateVariantStock(variantId, nextStock, productId, sizeLabel, {
+      id: profile?.id,
+      name: profile?.fullName || profile?.email || 'Admin',
+      email: profile?.email,
+    });
     if (res.ok) {
       showToast('Stok varian berhasil diperbarui!', 'success');
       await Promise.all([loadAdminData(), refreshCatalog()]);
@@ -1111,74 +1145,492 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ section 
                 Belum ada produk di database. Gunakan form di atas untuk menambahkan produk real pertama.
               </div>
             ) : (
-              adminProducts.map((prod) => (
-              <div key={prod.id} className="border border-hairline bg-canvas p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-hairline">
-                  <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-slate">
-                      {prod.lookNumber} · {prod.department}
-                    </span>
-                    <h3 className="text-[16px] font-semibold text-ink">
-                      {prod.name} — {formatIDR(prod.price)}
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleSoldOut(prod.id, Boolean(prod.isSoldOut))}
-                    className={`px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider border cursor-pointer ${
-                      prod.isSoldOut
-                        ? 'bg-terracotta text-canvas border-terracotta'
-                        : 'bg-surface-alt text-ink border-hairline hover:border-ink'
-                    }`}
-                  >
-                    {prod.isSoldOut ? 'Status: Habis Duluan (Klik Ubah)' : 'Status: Tersedia'}
-                  </button>
-                </div>
+              adminProducts.map((prod) => {
+                const logsForProduct = productLogs.filter((l) => l.productId === prod.id);
+                const isEditing = editingProductId === prod.id;
+                const isHistoryOpen = historyProductId === prod.id;
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {prod.variants.map((v) => {
-                    const vid = v.id || `${prod.id}-${v.size}`;
-                    const currentVal = stockEdits[vid] ?? v.stock;
-                    return (
-                      <div
-                        key={vid}
-                        className="border border-hairline bg-surface-alt p-3 flex items-center justify-between gap-2"
-                      >
-                        <div>
-                          <span className="text-[13px] font-semibold text-ink block">
-                            Size {v.size}
+                return (
+                  <div key={prod.id} className="border border-hairline bg-canvas p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-hairline">
+                      <div>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-slate">
+                          {prod.sku ? `${prod.sku} · ` : ''}{prod.lookNumber} · {prod.department}
+                          {prod.isBestSeller ? ' · BEST SELLER' : ''}
+                        </span>
+                        <h3 className="text-[16px] font-semibold text-ink">
+                          {prod.name} — {formatIDR(prod.price)}
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isEditing) {
+                              setEditingProductId(null);
+                            } else {
+                              setEditingProductId(prod.id);
+                              setEditProdName(prod.name);
+                              setEditProdSku(prod.sku ?? '');
+                              setEditProdCategory(prod.category);
+                              setEditProdDept(prod.department);
+                              setEditProdSubCategory(prod.subCategory ?? prod.department);
+                              setEditProdPrice(String(prod.price));
+                              setEditProdMaterial(prod.material);
+                              setEditProdFitType(prod.fitType);
+                              setEditProdBestSeller(Boolean(prod.isBestSeller));
+                              setEditProdColorName(prod.colors[0]?.name ?? 'Onyx Black');
+                              setEditProdColorHex(prod.colors[0]?.hex ?? '#111111');
+                              setEditProdSpec(prod.shortSpec);
+                              setEditProdModelInfo(prod.modelInfo ?? '');
+                              setEditProdDescription(prod.description);
+                              setEditProdDetails(prod.productDetails ?? '');
+                              setEditProdCare((prod.careInstructions ?? []).join('\n'));
+                              setEditProdImages(prod.images ?? []);
+                              const nextEditSizes: Record<string, { enabled: boolean; stock: number }> = {};
+                              for (const preset of SIZE_PRESETS) {
+                                const found = prod.variants.find((v) => v.size === preset.size);
+                                nextEditSizes[preset.size] = found
+                                  ? { enabled: true, stock: found.stock }
+                                  : { enabled: false, stock: 0 };
+                              }
+                              setEditSizeStocks(nextEditSizes);
+                            }
+                          }}
+                          className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider border border-hairline bg-surface-alt text-ink hover:border-ink cursor-pointer"
+                        >
+                          {isEditing ? 'Tutup Edit' : 'Edit Produk'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setHistoryProductId(isHistoryOpen ? null : prod.id)
+                          }
+                          className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider border border-hairline bg-canvas text-ink hover:border-ink cursor-pointer"
+                        >
+                          Riwayat ({logsForProduct.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSoldOut(prod.id, Boolean(prod.isSoldOut))}
+                          className={`px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider border cursor-pointer ${
+                            prod.isSoldOut
+                              ? 'bg-terracotta text-canvas border-terracotta'
+                              : 'bg-surface-alt text-ink border-hairline hover:border-ink'
+                          }`}
+                        >
+                          {prod.isSoldOut ? 'Status: Habis Duluan' : 'Status: Tersedia'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Hapus produk "${prod.name}"?`)) return;
+                            const res = await adminDeleteProduct(prod.id);
+                            if (res.ok) {
+                              showToast('Produk berhasil dihapus.', 'success');
+                              await Promise.all([loadAdminData(), refreshCatalog()]);
+                            } else {
+                              showToast(res.error || 'Gagal menghapus produk.', 'error');
+                            }
+                          }}
+                          className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider border border-hairline text-terracotta hover:border-terracotta cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    </div>
+
+                    {isEditing && (
+                      <div className="border border-ink bg-surface-alt p-4 sm:p-5 space-y-4">
+                        <div className="flex items-center justify-between border-b border-hairline pb-2.5">
+                          <span className="text-[11px] font-semibold uppercase tracking-widest text-ink">
+                            Edit Semua Detail Produk
                           </span>
-                          <span className="text-[11px] text-muted-slate">{v.sku}</span>
+                          <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-ink cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editProdBestSeller}
+                              onChange={(e) => setEditProdBestSeller(e.target.checked)}
+                              className="accent-ink w-4 h-4"
+                            />
+                            <span>Best Seller</span>
+                          </label>
                         </div>
-                        <div className="flex items-center gap-1.5">
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <input
+                            type="text"
+                            value={editProdName}
+                            onChange={(e) => setEditProdName(e.target.value)}
+                            placeholder="Nama Produk *"
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                          />
+                          <input
+                            type="text"
+                            value={editProdSku}
+                            onChange={(e) => setEditProdSku(e.target.value)}
+                            placeholder="SKU"
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink uppercase"
+                          />
                           <input
                             type="number"
                             min={0}
-                            value={currentVal}
-                            onChange={(e) =>
-                              setStockEdits((prev) => ({
-                                ...prev,
-                                [vid]: Math.max(0, Number(e.target.value)),
-                              }))
-                            }
-                            className="w-16 h-8 px-2 bg-canvas border border-hairline text-[13px] text-center tabular-nums"
+                            value={editProdPrice}
+                            onChange={(e) => setEditProdPrice(e.target.value)}
+                            placeholder="Harga"
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink tabular-nums"
                           />
-                          {v.id && (
-                            <button
-                              type="button"
-                              onClick={() => handleSaveVariantStock(v.id!, prod.id)}
-                              className="h-8 px-2.5 bg-ink text-canvas text-[10px] font-semibold uppercase tracking-wider cursor-pointer"
-                            >
-                              Save
-                            </button>
+                          <select
+                            value={editProdCategory}
+                            onChange={(e) => setEditProdCategory(e.target.value as 'pria' | 'wanita' | 'unisex')}
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                          >
+                            <option value="pria">Pria</option>
+                            <option value="wanita">Wanita</option>
+                            <option value="unisex">Unisex</option>
+                          </select>
+                          <select
+                            value={editProdDept}
+                            onChange={(e) =>
+                              setEditProdDept(
+                                e.target.value as
+                                  | 'Outerwear'
+                                  | 'T-Shirts & Tops'
+                                  | 'Pants & Trousers'
+                                  | 'Blazers & Tailoring'
+                              )
+                            }
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                          >
+                            <option value="Outerwear">Outerwear</option>
+                            <option value="T-Shirts & Tops">T-Shirts &amp; Tops</option>
+                            <option value="Pants & Trousers">Pants &amp; Trousers</option>
+                            <option value="Blazers & Tailoring">Blazers &amp; Tailoring</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={editProdSubCategory}
+                            onChange={(e) => setEditProdSubCategory(e.target.value)}
+                            placeholder="Sub Kategori Setelan"
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                          />
+                          <input
+                            type="text"
+                            value={editProdMaterial}
+                            onChange={(e) => setEditProdMaterial(e.target.value)}
+                            placeholder="Bahan Utama"
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                          />
+                          <select
+                            value={editProdFitType}
+                            onChange={(e) => setEditProdFitType(e.target.value as SilhouetteFit)}
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                          >
+                            <option value="Reguler">Reguler</option>
+                            <option value="Slim Fit">Slim Fit</option>
+                            <option value="Fit">Fit</option>
+                            <option value="Oversize">Oversize</option>
+                            <option value="Boxy Fit">Boxy Fit</option>
+                            <option value="Relaxed Wide">Relaxed Wide</option>
+                            <option value="Cropped Hem">Cropped Hem</option>
+                            <option value="Tailored Relaxed">Tailored Relaxed</option>
+                          </select>
+                          <div className="flex gap-2">
+                            <input
+                              type="color"
+                              value={editProdColorHex}
+                              onChange={(e) => setEditProdColorHex(e.target.value)}
+                              className="w-9 h-9 p-1 bg-canvas border border-hairline cursor-pointer shrink-0"
+                            />
+                            <input
+                              type="text"
+                              value={editProdColorName}
+                              onChange={(e) => setEditProdColorName(e.target.value)}
+                              placeholder="Nama Warna"
+                              className="flex-1 h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={editProdSpec}
+                            onChange={(e) => setEditProdSpec(e.target.value)}
+                            placeholder="Subtitle / Hashtag"
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                          />
+                          <input
+                            type="text"
+                            value={editProdModelInfo}
+                            onChange={(e) => setEditProdModelInfo(e.target.value)}
+                            placeholder="Info Model"
+                            className="h-9 px-3 bg-canvas border border-hairline text-[13px] text-ink sm:col-span-2"
+                          />
+                        </div>
+
+                        {/* Edit Foto (Max 5 WebP) */}
+                        <div className="border border-hairline bg-canvas p-3 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink">
+                              Foto Produk ({editProdImages.length}/5)
+                            </span>
+                            <label className="px-3 py-1.5 bg-ink text-canvas text-[10px] font-semibold uppercase tracking-wider cursor-pointer">
+                              <span>+ Upload Foto (WebP)</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                disabled={editProdImages.length >= 5}
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const files = Array.from(e.target.files ?? []).slice(
+                                    0,
+                                    5 - editProdImages.length
+                                  );
+                                  for (const file of files) {
+                                    const res = await uploadProductImageToSupabase(file);
+                                    if (res.ok && res.url) {
+                                      setEditProdImages((prev) => [...prev, res.url!].slice(0, 5));
+                                    } else {
+                                      showToast(res.error || 'Gagal upload foto.', 'error');
+                                    }
+                                  }
+                                  e.target.value = '';
+                                }}
+                              />
+                            </label>
+                          </div>
+                          {editProdImages.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {editProdImages.map((url, idx) => (
+                                <div key={`${url}-${idx}`} className="relative w-16 h-20 border border-hairline">
+                                  <img src={url} alt="" className="w-full h-full object-cover" />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditProdImages((prev) => prev.filter((_, i) => i !== idx))
+                                    }
+                                    className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-ink text-canvas text-[10px] flex items-center justify-center cursor-pointer"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
                           )}
                         </div>
+
+                        {/* Edit Ukuran XS-2XL & Stok */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                          {SIZE_PRESETS.map((preset) => {
+                            const st = editSizeStocks[preset.size] || { enabled: false, stock: 0 };
+                            return (
+                              <div key={preset.size} className="p-2 border border-hairline bg-canvas space-y-1.5">
+                                <label className="flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={st.enabled}
+                                    onChange={(e) =>
+                                      setEditSizeStocks((prev) => ({
+                                        ...prev,
+                                        [preset.size]: { ...st, enabled: e.target.checked },
+                                      }))
+                                    }
+                                    className="accent-ink"
+                                  />
+                                  <span>{preset.size}</span>
+                                </label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  disabled={!st.enabled}
+                                  value={st.stock}
+                                  onChange={(e) =>
+                                    setEditSizeStocks((prev) => ({
+                                      ...prev,
+                                      [preset.size]: { ...st, stock: Math.max(0, Number(e.target.value)) },
+                                    }))
+                                  }
+                                  className="w-full h-7 px-1.5 bg-surface-alt border border-hairline text-[12px] text-center tabular-nums disabled:opacity-50"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                          <textarea
+                            rows={2}
+                            value={editProdDescription}
+                            onChange={(e) => setEditProdDescription(e.target.value)}
+                            placeholder="Deskripsi Rinci"
+                            className="w-full p-2.5 bg-canvas border border-hairline text-[12px]"
+                          />
+                          <textarea
+                            rows={2}
+                            value={editProdDetails}
+                            onChange={(e) => setEditProdDetails(e.target.value)}
+                            placeholder="Detail Produk"
+                            className="w-full p-2.5 bg-canvas border border-hairline text-[12px]"
+                          />
+                          <textarea
+                            rows={2}
+                            value={editProdCare}
+                            onChange={(e) => setEditProdCare(e.target.value)}
+                            placeholder="Cara Merawat (1 per baris)"
+                            className="w-full p-2.5 bg-canvas border border-hairline text-[12px]"
+                          />
+                        </div>
+
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={savingEditProd}
+                            onClick={async () => {
+                              const activeSizes = SIZE_PRESETS.filter(
+                                (p) => editSizeStocks[p.size]?.enabled
+                              ).map((p) => ({
+                                ...p,
+                                stock: Math.max(0, Number(editSizeStocks[p.size]?.stock) || 0),
+                              }));
+                              setSavingEditProd(true);
+                              const res = await adminUpdateProduct(
+                                prod.id,
+                                {
+                                  name: editProdName,
+                                  sku: editProdSku,
+                                  category: editProdCategory,
+                                  department: editProdDept,
+                                  subCategory: editProdSubCategory,
+                                  price: Number(editProdPrice) || 0,
+                                  material: editProdMaterial,
+                                  fitType: editProdFitType,
+                                  isBestSeller: editProdBestSeller,
+                                  colorName: editProdColorName,
+                                  colorHex: editProdColorHex,
+                                  shortSpec: editProdSpec,
+                                  modelInfo: editProdModelInfo,
+                                  description: editProdDescription,
+                                  productDetails: editProdDetails,
+                                  careInstructions: editProdCare
+                                    .split('\n')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                  images: editProdImages,
+                                  sizes: activeSizes.length > 0 ? activeSizes : undefined,
+                                },
+                                {
+                                  id: profile?.id,
+                                  name: profile?.fullName || profile?.email || 'Admin',
+                                  email: profile?.email,
+                                }
+                              );
+                              setSavingEditProd(false);
+                              if (res.ok) {
+                                showToast('Perubahan produk berhasil disimpan!', 'success');
+                                setEditingProductId(null);
+                                await Promise.all([loadAdminData(), refreshCatalog()]);
+                              } else {
+                                showToast(res.error || 'Gagal menyimpan perubahan.', 'error');
+                              }
+                            }}
+                            className="px-5 py-2 bg-ink text-canvas text-[11px] font-semibold uppercase tracking-widest hover:bg-neutral-800 disabled:bg-neutral-400 cursor-pointer"
+                          >
+                            {savingEditProd ? 'Menyimpan...' : 'Simpan Perubahan'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingProductId(null)}
+                            className="px-5 py-2 border border-hairline bg-canvas text-[11px] font-semibold uppercase tracking-widest hover:border-ink cursor-pointer"
+                          >
+                            Batal
+                          </button>
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-              ))
+                    )}
+
+                    {/* Riwayat Perubahan Produk */}
+                    {isHistoryOpen && (
+                      <div className="border border-hairline bg-surface-alt p-4 space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-widest text-ink">
+                          History Perubahan Data Produk
+                        </p>
+                        {logsForProduct.length === 0 ? (
+                          <p className="text-[12px] text-muted-slate">
+                            Belum ada riwayat perubahan yang tercatat untuk produk ini.
+                          </p>
+                        ) : (
+                          <div className="divide-y divide-hairline">
+                            {logsForProduct.map((log) => (
+                              <div key={log.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                                <div>
+                                  <span className="font-semibold text-ink">{log.editorName}</span>
+                                  {log.editorEmail && (
+                                    <span className="text-muted-slate ml-1.5">({log.editorEmail})</span>
+                                  )}
+                                  <p className="text-muted-slate">{log.changeSummary}</p>
+                                </div>
+                                <span className="text-[11px] text-muted-slate tabular-nums">
+                                  {new Date(log.createdAt).toLocaleString('id-ID', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    second: '2-digit',
+                                  })}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Quick Edit Stok per Varian */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {prod.variants.map((v) => {
+                        const vid = v.id || `${prod.id}-${v.size}`;
+                        const currentVal = stockEdits[vid] ?? v.stock;
+                        return (
+                          <div
+                            key={vid}
+                            className="border border-hairline bg-surface-alt p-3 flex items-center justify-between gap-2"
+                          >
+                            <div>
+                              <span className="text-[13px] font-semibold text-ink block">
+                                Size {v.size}
+                              </span>
+                              <span className="text-[11px] text-muted-slate">{v.sku}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min={0}
+                                value={currentVal}
+                                onChange={(e) =>
+                                  setStockEdits((prev) => ({
+                                    ...prev,
+                                    [vid]: Math.max(0, Number(e.target.value)),
+                                  }))
+                                }
+                                className="w-16 h-8 px-2 bg-canvas border border-hairline text-[13px] text-center tabular-nums"
+                              />
+                              {v.id && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveVariantStock(v.id!, prod.id, v.size)}
+                                  className="h-8 px-2.5 bg-ink text-canvas text-[10px] font-semibold uppercase tracking-wider cursor-pointer"
+                                >
+                                  Save
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
         )}

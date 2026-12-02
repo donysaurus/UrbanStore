@@ -7,6 +7,7 @@ import {
   PaymentMethod,
   Product,
   ProductColor,
+  ProductEditLog,
   PromoCodeRecord,
   ShippingAddress,
   ShippingMethod,
@@ -552,10 +553,61 @@ export async function adminConfirmOrderPayment(
   return { ok: true };
 }
 
+export interface AdminEditorInfo {
+  id?: string | null;
+  name: string;
+  email?: string | null;
+}
+
+async function recordProductEditLog(
+  productId: string,
+  actionType: string,
+  changeSummary: string,
+  editor?: AdminEditorInfo
+): Promise<void> {
+  if (!isSupabaseConfigured || !editor) return;
+  await supabase.from('product_edit_logs').insert({
+    product_id: productId,
+    editor_id: editor.id ?? null,
+    editor_name: editor.name || editor.email || 'Admin',
+    editor_email: editor.email ?? null,
+    action_type: actionType,
+    change_summary: changeSummary,
+  });
+}
+
+export async function adminFetchProductEditLogs(): Promise<{
+  logs: ProductEditLog[];
+  error?: string;
+}> {
+  if (!isSupabaseConfigured) return { logs: [] };
+  const { data, error } = await supabase
+    .from('product_edit_logs')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(200);
+
+  if (error) return { logs: [], error: error.message };
+
+  return {
+    logs: (data ?? []).map((row) => ({
+      id: row.id,
+      productId: row.product_id,
+      editorName: row.editor_name,
+      editorEmail: row.editor_email,
+      actionType: row.action_type,
+      changeSummary: row.change_summary,
+      createdAt: row.created_at,
+    })),
+  };
+}
+
 export async function adminUpdateVariantStock(
   variantId: string,
   stock: number,
-  productId: string
+  productId: string,
+  sizeLabel?: string,
+  editor?: AdminEditorInfo
 ): Promise<{ ok: boolean; error?: string }> {
   const safeStock = Math.max(0, Math.floor(stock));
   const { error } = await supabase
@@ -576,6 +628,13 @@ export async function adminUpdateVariantStock(
     .from('products')
     .update({ is_sold_out: totalStock <= 0 })
     .eq('id', productId);
+
+  await recordProductEditLog(
+    productId,
+    'UPDATE_STOCK',
+    `Update stok Size ${sizeLabel || '-'} menjadi ${safeStock} pcs`,
+    editor
+  );
 
   return { ok: true };
 }
@@ -780,13 +839,35 @@ export async function adminUpdateProduct(
   productId: string,
   input: {
     name: string;
+    sku?: string;
     category: 'pria' | 'wanita' | 'unisex';
     department: 'Outerwear' | 'T-Shirts & Tops' | 'Pants & Trousers' | 'Blazers & Tailoring';
+    subCategory?: string;
     price: number;
+    material?: string;
+    fitType?: Product['fitType'];
+    isBestSeller?: boolean;
+    colorName?: string;
+    colorHex?: string;
     shortSpec: string;
-    imageUrl?: string;
-  }
+    modelInfo?: string;
+    description?: string;
+    productDetails?: string;
+    careInstructions?: string[];
+    images?: string[];
+    sizes?: Array<{
+      size: string;
+      stock: number;
+      chestOrWaistCm: number;
+      lengthCm: number;
+      shoulderOrOpeningCm: number;
+    }>;
+  },
+  editor?: AdminEditorInfo
 ): Promise<{ ok: boolean; error?: string }> {
+  const cleanSku = input.sku?.trim().toUpperCase() || undefined;
+  const isPants = input.department === 'Pants & Trousers';
+
   const payload: Record<string, unknown> = {
     name: input.name.trim(),
     category: input.category,
@@ -795,8 +876,23 @@ export async function adminUpdateProduct(
     short_spec: input.shortSpec.trim() || input.name.trim(),
   };
 
-  if (input.imageUrl !== undefined) {
-    payload.images = input.imageUrl.trim() ? [input.imageUrl.trim()] : [];
+  if (cleanSku !== undefined) payload.sku = cleanSku;
+  if (input.subCategory !== undefined) payload.sub_category = input.subCategory.trim() || input.department;
+  if (input.material !== undefined) payload.material = input.material.trim() || '100% Cotton';
+  if (input.fitType !== undefined) payload.fit_type = input.fitType;
+  if (input.isBestSeller !== undefined) {
+    payload.is_best_seller = input.isBestSeller;
+    payload.badge = input.isBestSeller ? 'EXCLUSIVE' : 'NEW DROP';
+  }
+  if (input.colorName !== undefined) {
+    payload.colors = [{ name: input.colorName.trim() || 'Onyx Black', hex: input.colorHex || '#111111' }];
+  }
+  if (input.modelInfo !== undefined) payload.model_info = input.modelInfo.trim() || null;
+  if (input.description !== undefined) payload.description = input.description.trim() || input.shortSpec.trim();
+  if (input.productDetails !== undefined) payload.product_details = input.productDetails.trim() || null;
+  if (input.careInstructions !== undefined) payload.care_instructions = input.careInstructions;
+  if (input.images !== undefined) {
+    payload.images = input.images.map((u) => u.trim()).filter(Boolean).slice(0, 5);
   }
 
   const { error } = await supabase
@@ -805,6 +901,41 @@ export async function adminUpdateProduct(
     .eq('id', productId);
 
   if (error) return { ok: false, error: error.message };
+
+  if (input.sizes && input.sizes.length > 0) {
+    const variantsPayload = input.sizes.map((s, idx) => ({
+      product_id: productId,
+      sku: cleanSku ? `${cleanSku}-${s.size}` : undefined,
+      size: s.size,
+      stock: Math.max(0, Math.floor(s.stock)),
+      chest_or_waist_cm: s.chestOrWaistCm,
+      length_cm: s.lengthCm,
+      shoulder_or_opening_cm: s.shoulderOrOpeningCm,
+      measurement_label: isPants ? 'Lingkar Pinggang' : 'Lebar Dada',
+      secondary_label: isPants ? 'Leg Opening' : 'Bahu',
+      sort_order: idx + 1,
+    }));
+
+    const { error: varErr } = await supabase
+      .from('product_variants')
+      .upsert(variantsPayload, { onConflict: 'product_id,size' });
+
+    if (varErr) return { ok: false, error: varErr.message };
+
+    const totalStock = variantsPayload.reduce((sum, v) => sum + v.stock, 0);
+    await supabase
+      .from('products')
+      .update({ is_sold_out: totalStock <= 0 })
+      .eq('id', productId);
+  }
+
+  await recordProductEditLog(
+    productId,
+    'UPDATE_PRODUCT',
+    `Edit detail produk "${input.name.trim()}" (Harga: Rp${Math.max(0, Math.floor(input.price)).toLocaleString('id-ID')})`,
+    editor
+  );
+
   return { ok: true };
 }
 
