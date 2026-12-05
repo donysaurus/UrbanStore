@@ -1,106 +1,41 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck, UserCheck } from 'lucide-react';
-import { useAuth } from '../context/useAuth';
+import { ShieldCheck, UserCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { useAuth } from '../context/useAuth';
 
 interface LoginPageProps {
   initialMode?: 'login' | 'register';
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) => {
-  const { signInWithEmail, signUpWithEmail, isAuthenticated, isAdmin, isLoading } = useAuth();
-  const { showToast, navigate: storeNavigate } = useStore();
+export const LoginPage: React.FC<LoginPageProps> = () => {
+  const { signInWithGoogle, isAuthenticated, isAdmin, isLoading, profile } = useAuth();
+  const { navigate: storeNavigate } = useStore();
   const routerNavigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectTarget = searchParams.get('redirect');
 
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
-
-  useEffect(() => {
-    setMode(initialMode);
-  }, [initialMode]);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [phoneWhatsapp, setPhoneWhatsapp] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
-      if (redirectTarget) {
+    if (!isLoading && isAuthenticated && profile) {
+      if (redirectTarget && redirectTarget.startsWith('/')) {
         routerNavigate(redirectTarget, { replace: true });
       } else if (isAdmin) {
-        routerNavigate('/admin', { replace: true });
+        routerNavigate('/admin/orders', { replace: true });
       } else {
-        routerNavigate('/account', { replace: true });
+        routerNavigate('/account/orders', { replace: true });
       }
     }
-  }, [isAdmin, isAuthenticated, isLoading, redirectTarget, routerNavigate]);
+  }, [isAdmin, isAuthenticated, isLoading, profile, redirectTarget, routerNavigate]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGoogleLogin = async () => {
     setErrorMsg(null);
-    setInfoMsg(null);
-
-    if (!email.trim() || !email.includes('@')) {
-      setErrorMsg('Masukin alamat email yang valid dulu ya.');
-      return;
-    }
-    if (password.length < 6) {
-      setErrorMsg('Password minimal 6 karakter biar aman.');
-      return;
-    }
-
     setSubmitting(true);
-    try {
-      if (mode === 'login') {
-        const res = await signInWithEmail(email, password);
-        if (!res.ok) {
-          setErrorMsg(res.error || 'Gagal masuk. Coba cek email & password.');
-          return;
-        }
-        showToast(
-          res.role === 'admin'
-            ? 'Selamat datang kembali, Admin UrbanStore!'
-            : 'Berhasil masuk! Selamat berbelanja.',
-          'success'
-        );
-        if (redirectTarget) {
-          routerNavigate(redirectTarget, { replace: true });
-        } else {
-          routerNavigate(res.role === 'admin' ? '/admin' : '/account', { replace: true });
-        }
-      } else {
-        if (!fullName.trim()) {
-          setErrorMsg('Nama lengkap wajib diisi buat daftar akun.');
-          return;
-        }
-        const res = await signUpWithEmail({
-          email,
-          password,
-          fullName,
-          phoneWhatsapp,
-        });
-        if (!res.ok) {
-          setErrorMsg(res.error || 'Gagal mendaftar. Coba lagi nanti.');
-          return;
-        }
-        if (res.needsEmailConfirmation) {
-          setInfoMsg(
-            'Akun berhasil dibuat! Cek inbox atau folder spam email lo untuk klik link verifikasi sebelum login.'
-          );
-          setMode('login');
-          setPassword('');
-        } else {
-          showToast('Akun customer berhasil dibuat & otomatis login!', 'success');
-          routerNavigate(redirectTarget || '/account', { replace: true });
-        }
-      }
-    } finally {
+    const res = await signInWithGoogle(redirectTarget);
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Gagal menghubungkan ke Google. Pastikan Google OAuth sudah aktif.');
       setSubmitting(false);
     }
   };
@@ -112,7 +47,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
         <div className="lg:col-span-5 space-y-6">
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-widest text-terracotta block mb-2">
-              UrbanStore Access · Supabase Auth
+              UrbanStore Access · Google OAuth
             </span>
             <h1 className="font-editorial text-4xl sm:text-5xl uppercase text-ink leading-none">
               Member &amp; <span className="italic">Curator</span> Portal.
@@ -120,8 +55,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
           </div>
 
           <p className="text-[14px] text-muted-slate leading-relaxed">
-            Masuk dengan email dan password untuk menyinkronkan keranjang, wishlist, serta melacak
-            riwayat pesanan lo lintas perangkat secara real-time.
+            Masuk atau daftar instan dalam satu klik menggunakan akun Google lo untuk menyinkronkan
+            keranjang, wishlist, dan memantau riwayat pesanan secara real-time.
           </p>
 
           <div className="border border-hairline bg-surface-alt p-5 space-y-4 text-[13px]">
@@ -132,8 +67,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                   Role Customer
                 </p>
                 <p className="text-muted-slate mt-0.5">
-                  Otomatis aktif saat daftar. Simpan wishlist, sinkron keranjang, auto-fill alamat
-                  checkout, dan pantau status resi pengiriman.
+                  Otomatis aktif saat pertama kali masuk dengan Google. Simpan wishlist, sinkron
+                  keranjang, auto-fill alamat checkout, dan lacak status pengiriman.
                 </p>
               </div>
             </div>
@@ -144,8 +79,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
                   Role Admin / Kurator
                 </p>
                 <p className="text-muted-slate mt-0.5">
-                  Akses khusus pengelola untuk memproses pesanan, input nomor resi, kelola stok per
-                  ukuran, dan atur kode promo.
+                  Akun Google yang sudah dipromosikan sebagai Admin otomatis diarahkan ke Portal
+                  Admin untuk kelola pesanan, stok produk, laporan, dan promo.
                 </p>
               </div>
             </div>
@@ -162,140 +97,59 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialMode = 'login' }) =
           </div>
         </div>
 
-        {/* Right: Auth Card */}
-        <div className="lg:col-span-7 border border-hairline bg-canvas p-6 sm:p-10">
-          {/* Tab Switcher */}
-          <div className="grid grid-cols-2 border border-hairline mb-8">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setErrorMsg(null);
-              }}
-              className={`py-3.5 text-[12px] font-semibold uppercase tracking-widest transition-colors cursor-pointer ${
-                mode === 'login'
-                  ? 'bg-ink text-canvas'
-                  : 'bg-canvas text-muted-slate hover:text-ink'
-              }`}
-            >
-              Masuk (Login)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setErrorMsg(null);
-              }}
-              className={`py-3.5 text-[12px] font-semibold uppercase tracking-widest transition-colors cursor-pointer ${
-                mode === 'register'
-                  ? 'bg-ink text-canvas'
-                  : 'bg-canvas text-muted-slate hover:text-ink'
-              }`}
-            >
-              Daftar Akun
-            </button>
+        {/* Right: Single Google Auth Card */}
+        <div className="lg:col-span-7 border border-hairline bg-canvas p-6 sm:p-10 space-y-6">
+          <div className="border-b border-hairline pb-5 space-y-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-slate block">
+              Masuk atau Daftar Otomatis
+            </span>
+            <h2 className="font-editorial text-2xl sm:text-3xl uppercase text-ink">
+              Satu Klik Pakai Google
+            </h2>
+            <p className="text-[13px] text-muted-slate">
+              Nggak perlu bikin password baru. Akun customer otomatis dibuat kalau ini kunjungan
+              pertama lo.
+            </p>
           </div>
 
           {errorMsg && (
-            <div className="mb-6 p-4 border border-terracotta bg-surface-alt text-[13px] text-terracotta font-medium">
+            <div className="p-4 border border-terracotta bg-surface-alt text-[13px] text-terracotta font-medium">
               {errorMsg}
             </div>
           )}
 
-          {infoMsg && (
-            <div className="mb-6 p-4 border border-ink bg-surface-alt text-[13px] text-ink font-medium">
-              {infoMsg}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {mode === 'register' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-widest text-ink block mb-1.5">
-                    Nama Lengkap *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Contoh: Raka Pratama"
-                    className="w-full h-11 px-3.5 bg-canvas border border-hairline text-[14px] text-ink focus:outline-none focus:border-ink"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-widest text-ink block mb-1.5">
-                    No. WhatsApp (Opsional)
-                  </label>
-                  <input
-                    type="tel"
-                    value={phoneWhatsapp}
-                    onChange={(e) => setPhoneWhatsapp(e.target.value)}
-                    placeholder="0812xxxxxxxx"
-                    className="w-full h-11 px-3.5 bg-canvas border border-hairline text-[14px] text-ink focus:outline-none focus:border-ink"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label className="text-[11px] font-semibold uppercase tracking-widest text-ink block mb-1.5">
-                Alamat Email *
-              </label>
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@email.com"
-                className="w-full h-11 px-3.5 bg-canvas border border-hairline text-[14px] text-ink focus:outline-none focus:border-ink"
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleGoogleLogin}
+            className="w-full h-13 px-6 bg-ink text-canvas text-[12px] font-semibold uppercase tracking-widest hover:bg-neutral-800 disabled:bg-neutral-400 transition-colors flex items-center justify-center gap-3 cursor-pointer"
+          >
+            {/* Official Google "G" SVG */}
+            <svg className="w-5 h-5 shrink-0 bg-white rounded-full p-0.5" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
               />
-            </div>
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            <span>{submitting ? 'Mengarahkan ke Google...' : 'Lanjutkan dengan Google'}</span>
+          </button>
 
-            <div>
-              <label className="text-[11px] font-semibold uppercase tracking-widest text-ink block mb-1.5">
-                Password *
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={6}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 6 karakter"
-                  className="w-full h-11 pl-3.5 pr-11 bg-canvas border border-hairline text-[14px] text-ink focus:outline-none focus:border-ink"
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-muted-slate hover:text-ink cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full h-12 bg-ink text-canvas text-[12px] font-semibold uppercase tracking-widest hover:bg-neutral-800 disabled:bg-neutral-400 transition-colors flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>
-                {submitting
-                  ? 'Memproses...'
-                  : mode === 'login'
-                    ? 'Masuk ke UrbanStore'
-                    : 'Buat Akun Customer'}
-              </span>
-              {!submitting && <ArrowRight className="w-4 h-4" />}
-            </button>
-          </form>
+          <p className="text-[11px] text-muted-slate leading-relaxed">
+            Dengan melanjutkan, lo menyetujui Privacy Policy dan Terms &amp; Conditions UrbanStore.
+            Akses Admin &amp; Customer dipisahkan otomatis berdasarkan role akun di database.
+          </p>
         </div>
       </div>
     </div>

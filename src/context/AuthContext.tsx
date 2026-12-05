@@ -27,7 +27,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const fallback: UserProfile = {
       id: authUser.id,
       email: authUser.email ?? '',
-      fullName: (authUser.user_metadata?.full_name as string) || '',
+      fullName:
+        (authUser.user_metadata?.full_name as string) ||
+        (authUser.user_metadata?.name as string) ||
+        '',
       phoneWhatsapp: (authUser.user_metadata?.phone_whatsapp as string) || null,
       role: 'customer',
       defaultAddress: null,
@@ -54,13 +57,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (active) setIsLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+      if (!active) return;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {
-        loadProfile(nextSession.user);
+        setIsLoading(true);
+        await loadProfile(nextSession.user);
+        if (active) setIsLoading(false);
       } else {
         setProfile(null);
+        setIsLoading(false);
       }
     });
 
@@ -69,6 +76,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       listener.subscription.unsubscribe();
     };
   }, [loadProfile]);
+
+  const signInWithGoogle = useCallback(async (redirectPath?: string | null) => {
+    if (!isSupabaseConfigured) {
+      return { ok: false, error: 'Konfigurasi Supabase (.env) belum ditemukan.' };
+    }
+
+    const callbackUrl = new URL('/login', window.location.origin);
+    if (redirectPath) {
+      callbackUrl.searchParams.set('redirect', redirectPath);
+    }
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: callbackUrl.toString(),
+        queryParams: {
+          prompt: 'select_account',
+        },
+      },
+    });
+
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  }, []);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
@@ -190,6 +223,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAdmin: role === 'admin',
         isAuthenticated: Boolean(user),
         isLoading,
+        signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,
         signOut,

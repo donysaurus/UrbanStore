@@ -10,6 +10,7 @@ export interface AuthContextValue {
   isAdmin: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
+  signInWithGoogle: (redirectPath?: string | null) => Promise<{ ok: boolean; error?: string }>;
   signInWithEmail: (
     email: string,
     password: string

@@ -13,11 +13,17 @@ const AuthLoadingFallback: React.FC = () => (
 );
 
 export const GuestOnlyRoute: React.FC = () => {
-  const { isAuthenticated, isAdmin, isLoading } = useAuth();
+  const { isAuthenticated, isAdmin, isLoading, profile } = useAuth();
+  const location = useLocation();
 
-  if (isLoading) return <AuthLoadingFallback />;
+  if (isLoading || (isAuthenticated && !profile)) return <AuthLoadingFallback />;
 
   if (isAuthenticated) {
+    const params = new URLSearchParams(location.search);
+    const redirectTarget = params.get('redirect');
+    if (redirectTarget && redirectTarget.startsWith('/')) {
+      return <Navigate to={redirectTarget} replace />;
+    }
     return <Navigate to={isAdmin ? '/admin/orders' : '/account/orders'} replace />;
   }
 
