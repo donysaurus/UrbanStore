@@ -13,6 +13,11 @@ export const AccountPage: React.FC = () => {
 
   const [fullName, setFullName] = useState(profile?.fullName ?? '');
   const [phoneWhatsapp, setPhoneWhatsapp] = useState(profile?.phoneWhatsapp ?? '');
+  const [province, setProvince] = useState(profile?.defaultAddress?.province ?? 'DKI Jakarta');
+  const [city, setCity] = useState(profile?.defaultAddress?.city ?? '');
+  const [district, setDistrict] = useState(profile?.defaultAddress?.district ?? '');
+  const [postalCode, setPostalCode] = useState(profile?.defaultAddress?.postalCode ?? '');
+  const [addressLine, setAddressLine] = useState(profile?.defaultAddress?.address ?? '');
   const [saving, setSaving] = useState(false);
   const [myOrders, setMyOrders] = useState<OrderRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
@@ -20,6 +25,11 @@ export const AccountPage: React.FC = () => {
   useEffect(() => {
     setFullName(profile?.fullName ?? '');
     setPhoneWhatsapp(profile?.phoneWhatsapp ?? '');
+    setProvince(profile?.defaultAddress?.province ?? 'DKI Jakarta');
+    setCity(profile?.defaultAddress?.city ?? '');
+    setDistrict(profile?.defaultAddress?.district ?? '');
+    setPostalCode(profile?.defaultAddress?.postalCode ?? '');
+    setAddressLine(profile?.defaultAddress?.address ?? '');
   }, [profile]);
 
   useEffect(() => {
@@ -66,10 +76,26 @@ export const AccountPage: React.FC = () => {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const res = await updateProfile({ fullName, phoneWhatsapp });
+    const hasAddress = addressLine.trim() || city.trim() || district.trim() || postalCode.trim();
+    const res = await updateProfile({
+      fullName,
+      phoneWhatsapp,
+      defaultAddress: hasAddress
+        ? {
+            fullName: fullName.trim() || profile?.fullName || '',
+            whatsapp: phoneWhatsapp.trim(),
+            email: user.email ?? '',
+            province: province.trim(),
+            city: city.trim(),
+            district: district.trim(),
+            postalCode: postalCode.trim(),
+            address: addressLine.trim(),
+          }
+        : null,
+    });
     setSaving(false);
     if (res.ok) {
-      showToast('Profil lo berhasil diperbarui!', 'success');
+      showToast('Profil & alamat default lo berhasil diperbarui!', 'success');
     } else {
       showToast(res.error || 'Gagal update profil.', 'error');
     }
@@ -170,6 +196,57 @@ export const AccountPage: React.FC = () => {
                   placeholder="0812xxxxxxxx"
                   className="w-full h-11 px-3.5 bg-canvas border border-hairline text-[14px] text-ink focus:outline-none focus:border-ink"
                 />
+              </div>
+
+              <div className="pt-2 border-t border-hairline space-y-3">
+                <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-slate block">
+                  Alamat Pengiriman Default
+                </span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    value={province}
+                    onChange={(e) => setProvince(e.target.value)}
+                    placeholder="Provinsi"
+                    className="h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                  />
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="Kota / Kab."
+                    className="h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                  />
+                  <input
+                    type="text"
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                    placeholder="Kecamatan"
+                    className="h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                  />
+                  <input
+                    type="text"
+                    value={postalCode}
+                    onChange={(e) => setPostalCode(e.target.value)}
+                    placeholder="Kode Pos"
+                    className="h-10 px-3 bg-canvas border border-hairline text-[13px] text-ink"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={addressLine}
+                  onChange={(e) => setAddressLine(e.target.value)}
+                  placeholder="Alamat lengkap (nama jalan, no rumah, patokan)"
+                  className="w-full p-3 bg-canvas border border-hairline text-[13px] text-ink"
+                />
+              </div>
+
+              <div className="p-3 border border-hairline bg-canvas text-[11px] text-muted-slate leading-relaxed">
+                <strong className="text-ink uppercase tracking-wider block mb-0.5">
+                  Keamanan Akun (Google Auth)
+                </strong>
+                Login menggunakan akun Google. Pengaturan kata sandi dikelola langsung oleh Google
+                (tidak ada fitur ganti password di sini).
               </div>
 
               <button

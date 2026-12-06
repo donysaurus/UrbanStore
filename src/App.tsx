@@ -47,6 +47,9 @@ const AdminDashboardPage = lazy(() =>
 const AdminReportsPage = lazy(() =>
   import('./pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage }))
 );
+const AdminProfilePage = lazy(() =>
+  import('./pages/admin/AdminProfilePage').then((m) => ({ default: m.AdminProfilePage }))
+);
 const SizeGuidePage = lazy(() =>
   import('./pages/info/InfoPages').then((m) => ({ default: m.SizeGuidePage }))
 );
@@ -128,6 +131,7 @@ export default function App() {
                   <Route path="products" element={<AdminDashboardPage section="inventory" />} />
                   <Route path="promos" element={<AdminDashboardPage section="promos" />} />
                   <Route path="ai-quota" element={<AdminDashboardPage section="ai-quota" />} />
+                  <Route path="profile" element={<AdminProfilePage />} />
                 </Route>
               </Route>
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ArrowLeft, BarChart3, LayoutDashboard, LogOut, Package, ShoppingBag, Sparkles, Tag } from 'lucide-react';
+import { ArrowLeft, BarChart3, LayoutDashboard, LogOut, Package, ShoppingBag, Sparkles, Tag, User } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
 import { Toast } from '../components/Toast';
 import { useAuth } from '../context/useAuth';
@@ -12,6 +12,7 @@ const ADMIN_NAV = [
   { to: '/admin/products', label: 'Produk & Stok', icon: Package },
   { to: '/admin/promos', label: 'Kode Promo', icon: Tag },
   { to: '/admin/ai-quota', label: 'Kuota AI', icon: Sparkles },
+  { to: '/admin/profile', label: 'Profil Admin', icon: User },
 ];
 
 export const AdminLayout: React.FC = () => {
